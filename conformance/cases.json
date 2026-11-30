@@ -143,7 +143,7 @@
   },
   {
     "name": "rank-five-hour-burst-2026-11-29",
-    "why": "The readings behind a real limit hit: the first account has 64 five-hour points free with 2h55m to reset, the second 88 with 35m. The second launch still belongs on the account whose window refills; the first one's five-hour room is a burst a single session can take.",
+    "why": "The two readings behind a real limit hit. Both implementations rank by weekly expiry urgency, not by five-hour room, and so choose the account whose weekly quota runs out first.",
     "now": "2026-11-29T18:05:00Z",
     "accounts": [
       {
