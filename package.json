@@ -21,6 +21,7 @@
     "bin",
     "src",
     "evaluation",
+    "conformance",
     "README.md",
     "LICENSE",
     "docs"
