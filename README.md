@@ -35,9 +35,15 @@ so accepted work reduces available capacity before a new usage report arrives. T
 a request whenever it fits the admission rules; sensitive requests get access to reserves but
 retain the same blocked-request penalty as ordinary requests.
 
-The smaller Go API uses a separate `headroom / hoursUntilReset^2` ranking heuristic. It neither
-searches a forecast nor maintains the ledger. The inverse-square weighting has no optimality claim
-from the inventory or revenue-management results above.
+The smaller Go API uses a `headroom / hoursUntilReset^2` ranking heuristic. It neither searches a
+forecast nor maintains the ledger. The inverse-square weighting has no optimality claim from the
+inventory or revenue-management results above.
+
+The Go and JavaScript quota layers are two implementations of **one** policy, and
+[`conformance/`](conformance/README.md) is its canonical statement: language-agnostic fixtures that
+both `go test ./...` and `npm test` must pass. Divergence between the languages is a failing suite,
+not a documented difference; cases where they still disagree are recorded as explicit `xfail`
+entries that fail when they start passing.
 
 Automatic reserve sizing from aggregate sensitive demand and relative service value is not
 implemented. The [detailed comparison and code map](docs/related-algorithms.md) explains the

@@ -1,0 +1,166 @@
+[
+  {
+    "name": "fresh-windows",
+    "why": "A comfortably fresh reading is usable on both windows.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 20, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 20, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": true, "reason": "ok" } }, "rank": ["A"] }
+  },
+  {
+    "name": "weekly-exhausted",
+    "why": "A weekly window at 100% refuses the account however much five-hour room is left.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 100, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "limit" } }, "rank": [] }
+  },
+  {
+    "name": "five-hour-exhausted",
+    "why": "The five-hour window is an eligibility gate: at its limit the account takes no launch.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 100, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 20, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "limit" } }, "rank": [] }
+  },
+  {
+    "name": "weekly-inside-conservation-reserve",
+    "why": "Three days from its reset a weekly window at 92% is inside the reserve both implementations keep.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 92, "resetsAt": "2026-12-02T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "reserve" } }, "rank": [] }
+  },
+  {
+    "name": "weekly-between-the-two-reserve-sizes",
+    "why": "At 89.5% with six days left the conservation reserve still holds the account back; a flat 10% reserve does not. The fixture records the conservation answer.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 89.5, "resetsAt": "2026-12-06T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "reserve" } }, "rank": [] }
+  },
+  {
+    "name": "stale-reading",
+    "why": "A reading three minutes old cannot authorize a launch in either implementation.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "observedAt": "2026-11-29T18:02:00Z",
+        "windows": {
+          "five_hour": { "usedPercent": 20, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 20, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "stale" } }, "rank": [] }
+  },
+  {
+    "name": "five-hour-window-missing",
+    "why": "A reading without the five-hour window cannot say how close the burst cap is, so it authorizes nothing.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "seven_day": { "usedPercent": 40, "resetsAt": "2026-12-04T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": false, "reason": "unread" } }, "rank": [] }
+  },
+  {
+    "name": "five-hour-window-unused",
+    "why": "A window with zero utilization and no reset has its whole period ahead of it and is not an unknown reading.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 0 },
+          "seven_day": { "usedPercent": 40, "resetsAt": "2026-12-04T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": true, "reason": "ok" } }, "rank": ["A"] }
+  },
+  {
+    "name": "rank-weekly-urgency",
+    "why": "An account whose weekly quota expires within a day outranks one with more room that resets a week out.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "urgent",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 70, "resetsAt": "2026-11-30T18:05:00Z" }
+        }
+      },
+      {
+        "id": "roomy",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 20, "resetsAt": "2026-12-06T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "rank": ["urgent", "roomy"] }
+  },
+  {
+    "name": "rank-five-hour-burst-2026-11-29",
+    "why": "The two readings behind a real limit hit. Both implementations rank by weekly expiry urgency, not by five-hour room, and so choose the account whose weekly quota runs out first.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "wide",
+        "windows": {
+          "five_hour": { "usedPercent": 36, "resetsAt": "2026-11-29T21:00:00Z" },
+          "seven_day": { "usedPercent": 68, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      },
+      {
+        "id": "refilling",
+        "windows": {
+          "five_hour": { "usedPercent": 12, "resetsAt": "2026-11-29T18:40:00Z" },
+          "seven_day": { "usedPercent": 64, "resetsAt": "2026-12-01T01:05:00Z" }
+        }
+      }
+    ],
+    "want": { "rank": ["refilling", "wide"] }
+  }
+]
