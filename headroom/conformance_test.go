@@ -155,7 +155,7 @@ func TestConformance(t *testing.T) {
 				}
 			}
 			if tc.Want.Rank != nil {
-				got := rank(standings)
+				got := headroom.Rank(standings)
 				if !slices.Equal(got, *tc.Want.Rank) {
 					failures = append(failures, failure{"rank", join(got), join(*tc.Want.Rank)})
 				}
@@ -179,38 +179,6 @@ func TestConformance(t *testing.T) {
 			}
 		})
 	}
-}
-
-// rank is the order the fixtures assert: the accounts a launch may use, by
-// score, the id breaking a tie.
-func rank(standings map[string]headroom.Standing) []string {
-	ids := make([]string, 0, len(standings))
-	for id := range standings {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	slices.SortStableFunc(ids, func(a, b string) int {
-		sa, sb := standings[a], standings[b]
-		switch {
-		case sa.Usable != sb.Usable:
-			if sa.Usable {
-				return -1
-			}
-			return 1
-		case sa.Score > sb.Score:
-			return -1
-		case sa.Score < sb.Score:
-			return 1
-		}
-		return 0
-	})
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if standings[id].Usable {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 func boolText(value bool) string {
