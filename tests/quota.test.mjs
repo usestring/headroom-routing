@@ -18,6 +18,9 @@ const matches = (actual, expected) => assert.deepEqual(pick(actual, Object.keys(
 test("remaining allowance and projected waste are separate, and forecasts use the original observation time", () => {
   matches(calculate(account()), { usable: true, remainingPercent: 80, availablePercent: 70 });
   matches(calculate(account()).windows[0], { projectedUnusedPercent: 60, burnBasis: "window-average" });
+  const aboutToReset = account([weekly({ usedPercent: 93, resetsAt: at(1) })]);
+  assert.equal(calculate(aboutToReset).usable, true);
+  assert.equal(calculate(aboutToReset, { reservePercent: 10 }).usable, false);
   const measured = account([weekly({ usedPercent: 40, observedAt: at(-6), resetsAt: at(12), burnPercentPerHour: 2 })]);
   matches(calculate(measured, { maxAgeMs: 6 * hour }).windows[0], { projectedUnusedPercent: 24, burnBasis: "measured" });
 });
@@ -65,6 +68,12 @@ test("freshness is recomputed on reuse and a passed reset does not invent a refi
   assert.equal(calculateHeadroom(input, { nowMs: nowMs + 85 * hour, maxAgeMs: 86 * hour }).accounts[0].status, "reset-unobserved");
 });
 
+test("an unused window with no reset uses the full period and keeps the reset unset", () => {
+  const result = calculate(account([weekly({ usedPercent: 0, resetsAt: null, durationHours: undefined })]));
+  matches(result.windows[0], { status: "ok", resetsAt: null, availablePercent: 85, projectedUnusedPercent: null });
+  assert.equal(result.score, 85 / (168 * 168));
+});
+
 test("calendar-month forecasts require measured burn, while fresh windows need a usable history", () => {
   const monthly = weekly({ name: "monthly", durationHours: undefined, resetsAt: at(200) });
   assert.equal(calculate(account([monthly])).windows[0].projectedUnusedPercent, null);
@@ -84,13 +93,16 @@ test("selection never substitutes another account, and invalid inputs are explic
 
 test("ranking spends allowance that resets sooner, keeps the reserve tier last and deprioritized providers after all", () => {
   const soon = account([weekly({ usedPercent: 60, resetsAt: at(12) })], { id: "soon", provider: "codex" });
-  const later = account([weekly({ usedPercent: 10, resetsAt: at(72) })], { id: "later", provider: "claude" });
+  const later = account([
+    weekly({ usedPercent: 10, resetsAt: at(72) }),
+    { name: "five_hour", usedPercent: 0, observedAt: at(0), resetsAt: null }
+  ], { id: "later", provider: "claude" });
   const low = account([weekly({ usedPercent: 95, resetsAt: at(1) })], { id: "low", provider: "codex" });
   const fallback = account([weekly({ usedPercent: 0, resetsAt: at(1) })], { id: "fallback", provider: "opencode-go" });
   const { accounts } = calculateHeadroom([soon, later, low, fallback], { nowMs, strictReserve: false });
   assert.deepEqual(rankAccounts(accounts, { deprioritize: ["opencode-go"] }).map(({ id }) => id), ["soon", "later", "low", "fallback"]);
   // Within the reserve tier, quota that resets sooner still wins.
-  const lowLater = account([weekly({ usedPercent: 92, resetsAt: at(72) })], { id: "low-later", provider: "claude" });
+  const lowLater = { ...later, id: "low-later", windows: [weekly({ usedPercent: 92, resetsAt: at(72) }), later.windows[1]] };
   const reserveOnly = calculateHeadroom([lowLater, low], { nowMs, strictReserve: false }).accounts;
   assert.equal(rankAccounts(reserveOnly)[0].id, "low");
   assert.deepEqual(rankAccounts(calculateHeadroom([low], { nowMs }).accounts), []);
@@ -108,7 +120,7 @@ test("confirmed exhaustion recommends the earliest unused reset that reopens an 
     resetOffer("first", 3, { windows: ["weekly"] })
   ];
   const options = { nowMs, resetOffers };
-  const result = calculateHeadroom([exhausted, account([weekly()], { id: "local-claude", provider: "claude" })], options);
+  const result = calculateHeadroom([exhausted, account([weekly()], { id: "other-provider", provider: "opencode-go" })], options);
   assert.deepEqual(result.resetRecommendations, [
     { offerId: "first", accountId: "local-codex", provider: "codex", expiresAt: at(3), reason: "ordinary-quota-exhausted" }
   ]);
@@ -170,9 +182,13 @@ test("quota reports normalize personal and fleet groups without carrying unrelat
   assert.ok(!JSON.stringify(result).includes("do-not-copy"));
 });
 
-test("Claude needs an account-wide weekly window but not a 5h one; OpenCode Go needs weekly and monthly", () => {
+test("Claude needs five-hour and account-wide weekly windows; OpenCode Go needs weekly and monthly", () => {
   const claudeWeeklyOnly = { sources: [{ name: "c", adapter: "claude", status: "ok" }], resetTimeline: [reportWindow("c", { name: "weekly_all" })] };
-  assert.equal(calculateHeadroom(accountsFromQuotaReport(claudeWeeklyOnly), { nowMs }).accounts[0].usable, true);
+  matches(calculateHeadroom(accountsFromQuotaReport(claudeWeeklyOnly), { nowMs }).accounts[0], { usable: false, status: "partial" });
+  const modelWeek = reportWindow("c", { name: "seven_day_opus" });
+  const fiveHour = reportWindow("c", { name: "session", label: "5h", usedPercent: 0, resetsAt: null });
+  const modelOnly = { ...claudeWeeklyOnly, resetTimeline: [modelWeek, fiveHour] };
+  matches(calculateHeadroom(accountsFromQuotaReport(modelOnly), { nowMs }).accounts[0], { usable: false, status: "partial" });
   for (const adapter of ["claude", "opencode-go"]) {
     const partial = { sources: [{ name: "partial", adapter, status: "ok" }], resetTimeline: [reportWindow("partial")] };
     matches(calculateHeadroom(accountsFromQuotaReport(partial), { nowMs }).accounts[0], { usable: false, status: "partial" });

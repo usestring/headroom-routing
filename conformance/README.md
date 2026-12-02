@@ -16,11 +16,13 @@ The contract is the **decision**, not the arithmetic:
 | `rank` | the order `Rank`/`rankAccounts` returns | yes |
 | `score`, `headroom`, `margin`, `remainingPercent` | the numbers | **no** |
 
-Scores are not fixtures. The two implementations compute them with different formulas today
-(a deliberate conservation reserve in Go, a flat percentage in JS), and pinning the arithmetic
-would freeze that difference instead of removing it. Ordering is what callers act on, so
-ordering is what the fixtures assert. A future change that converges the formulas may add
-numeric assertions; it must not weaken the ordering ones.
+For fixed-duration windows, the reserve tapers from 15% just after a reset to 5% just
+before the next one. An unused window without a reset timestamp has its full period ahead of
+it. Weekly headroom divided by squared hours to reset drives the order. The five-hour window
+also has to be clear of its reserve to admit a launch.
+
+The fixtures assert the ordering that callers act on. Score values can change as long as both
+implementations continue to make the specified decisions.
 
 ## Case shape
 
@@ -53,7 +55,7 @@ numeric assertions; it must not weaken the ordering ones.
 - `observedAt` defaults to `now` (a reading taken as the call happens), matching both APIs.
 - `expiresAt` is optional; it is a fixed subscription end, not a window reset.
 - `windows` is an object keyed by window name. A Claude reading must carry `five_hour` and
-  `seven_day`; any other weekly-class window also counts, exactly as the Go API requires.
+  `seven_day`. Other weekly windows also contribute to the decision.
 - `want.accounts` names only the fields under test; unlisted accounts and fields are not
   asserted. `want.rank` lists account ids in the order they must be chosen.
 
@@ -77,9 +79,8 @@ the same decision Go reaches from a missing window.
 
 ## Known divergences
 
-`known-divergences.json` is an **xfail** list: it records fields the two implementations
-disagree about *today*, so the suite can land green and still make progress visible. Each entry
-is `{ "case", "impl", "field", "why" }`.
+`known-divergences.json` is empty because both runners pass every fixture. The runners support
+explicit expected failures of the form `{ "case", "impl", "field", "why" }`.
 
 - A listed divergence must still fail. If a runner finds the field passing, the entry is stale
   and the test fails until it is removed. Progress cannot be silently lost by deleting an

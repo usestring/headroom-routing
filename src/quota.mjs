@@ -37,17 +37,26 @@ function optionalNumber(value, what) {
 
 /** Fixed window lengths in hours. Calendar months vary, so they return undefined. */
 export function durationHours(name, label) {
-  if (label === "weekly" || name === "seven_day" || name.startsWith("seven_day_")) return WEEK_HOURS;
+  if (label === "weekly" || isAccountWideWeek(name) || name.startsWith("seven_day_")) return WEEK_HOURS;
   if (label === "5h" || name === "five_hour") return 5;
   const minutes = /^window_(\d+)m$/.exec(name)?.[1];
   if (minutes && Number(minutes) > 0) return Number(minutes) / 60;
   return undefined;
 }
 
+function isAccountWideWeek(name) {
+  return name === "seven_day" || name === "weekly_all" || name === "weekly";
+}
+
+function hasClaudeWindows(windows) {
+  return windows.some(({ name, label }) => name === "five_hour" || label === "5h")
+    && windows.some(({ name }) => isAccountWideWeek(name));
+}
+
 /**
  * Converts a quota report (`sources` plus `resetTimeline`, with an optional `fleet` group of the same
- * shape) into normalized accounts. A Claude login needs an account-wide weekly window; an OpenCode Go
- * login needs weekly and monthly windows. Incomplete readings are `partial` and cannot be used.
+ * shape) into normalized accounts. Claude needs both five-hour and account-wide weekly windows.
+ * OpenCode Go needs weekly and monthly windows. Incomplete readings are `partial`.
  */
 export function accountsFromQuotaReport(report) {
   const root = object(report, "quota report");
@@ -62,7 +71,7 @@ export function accountsFromQuotaReport(report) {
       const own = windows.filter((window) => window.agent === source.name);
       const provider = text(source.adapter, "source adapter");
       const complete = provider === "claude"
-        ? own.some((window) => ["weekly_all", "weekly"].includes(String(window.name)))
+        ? hasClaudeWindows(own)
         : provider === "opencode-go"
           ? ["weekly", "monthly"].every((label) => own.some((window) => window.label === label))
           : true;
@@ -100,8 +109,14 @@ function isLongWindow(window) {
   return window.durationHours === WEEK_HOURS || window.label === "weekly" || window.label === "monthly";
 }
 
+function hoursToReset(window, nowMs) {
+  return window.resetsAt == null ? window.durationHours : (Date.parse(window.resetsAt) - nowMs) / HOUR_MS;
+}
+
 function windowHeadroom(window, healthy, nowMs, maxAgeMs, reserve) {
-  const { usedPercent, durationHours: hours, burnPercentPerHour: measured } = window;
+  const { usedPercent, burnPercentPerHour: measured } = window;
+  const hours = window.durationHours ?? durationHours(window.name, window.label);
+  const unused = usedPercent === 0 && window.resetsAt == null && hours !== undefined;
   assert(usedPercent === null || (Number.isFinite(usedPercent) && usedPercent >= 0), "Invalid quota utilization");
   assert(hours === undefined || (Number.isFinite(hours) && hours > 0), "Invalid quota duration");
   assert(measured == null || (Number.isFinite(measured) && measured >= 0), "Invalid quota burn rate");
@@ -110,7 +125,7 @@ function windowHeadroom(window, healthy, nowMs, maxAgeMs, reserve) {
   const reset = Date.parse(window.resetsAt ?? "");
   let status = "ok";
   if (!healthy) status = "unavailable";
-  else if (usedPercent === null || !Number.isFinite(observed) || !Number.isFinite(reset) || !Number.isFinite(latest)) status = "unknown";
+  else if (usedPercent === null || !Number.isFinite(observed) || (!unused && !Number.isFinite(reset)) || !Number.isFinite(latest)) status = "unknown";
   else if (Math.max(observed, latest) > nowMs + CLOCK_SKEW_MS) status = "unknown";
   else if (hours !== undefined && reset - observed > hours * HOUR_MS) status = "unknown";
   else if (nowMs - observed > maxAgeMs) status = "stale";
@@ -118,16 +133,22 @@ function windowHeadroom(window, healthy, nowMs, maxAgeMs, reserve) {
   const remainingPercent = status === "ok" ? Math.max(0, 100 - usedPercent) : null;
   const result = {
     ...window,
+    durationHours: hours,
     status,
     remainingPercent,
-    availablePercent: remainingPercent === null ? 0 : Math.max(0, remainingPercent - reserve),
+    availablePercent: 0,
     projectedUnusedPercent: null,
     burnBasis: null
   };
   if (status !== "ok") return result;
+  const ceiling = reserve !== undefined || hours === undefined
+    ? 100 - (reserve ?? DEFAULT_RESERVE)
+    : 95 - 10 * Math.min(hoursToReset(result, nowMs), hours) / hours;
+  result.availablePercent = Math.max(0, ceiling - usedPercent);
+  if (unused) return result;
   // Projecting from the observation, not from now, keeps consumption since the reading in the forecast.
   const hoursFromObservationToReset = (reset - observed) / HOUR_MS;
-  const rate = burnRate(window, hoursFromObservationToReset);
+  const rate = burnRate(result, hoursFromObservationToReset);
   if (rate !== null) {
     result.projectedUnusedPercent = Math.max(0, 100 - usedPercent - rate * hoursFromObservationToReset);
     result.burnBasis = measured == null ? "window-average" : "measured";
@@ -139,12 +160,13 @@ function windowHeadroom(window, healthy, nowMs, maxAgeMs, reserve) {
 // soonest ranks first, so quota that would otherwise be lost at reset is spent before quota that
 // will still be there next week. Below the reserve, the margin would be negative and invert the
 // reset-time preference, so reserve-tier accounts rank on raw remaining allowance instead.
-function rankScore(windows, nowMs, reserve, tier) {
+function rankScore(windows, nowMs, tier) {
   let score = Infinity;
   for (const window of windows) {
     if (window.remainingPercent === null || !isLongWindow(window)) continue;
-    const hours = Math.max((Date.parse(window.resetsAt) - nowMs) / HOUR_MS, 0.25) ** 2;
-    score = Math.min(score, (tier === "reserve" ? window.remainingPercent : window.remainingPercent - reserve) / hours);
+    const hours = Math.max(hoursToReset(window, nowMs), 0.25);
+    const headroom = tier === "reserve" ? window.remainingPercent : window.availablePercent;
+    score = Math.min(score, headroom / (hours * hours));
   }
   return Number.isFinite(score) ? score : 0;
 }
@@ -223,11 +245,11 @@ function recommendResets(accounts, offers, nowMs, reservePercent) {
  * is supplied. Any unavailable, unknown, stale or already-reset window makes its account unusable.
  */
 export function calculateHeadroom(accounts, options = {}) {
-  const { nowMs = Date.now(), maxAgeMs = MAX_AGE_MS, reservePercent = DEFAULT_RESERVE, accountIds, resetOffers, strictReserve = true } = options;
+  const { nowMs = Date.now(), maxAgeMs = MAX_AGE_MS, reservePercent, accountIds, resetOffers, strictReserve = true } = options;
   assert(Array.isArray(accounts), "Quota accounts must be an array");
   assert(Number.isFinite(nowMs) && Number.isFinite(new Date(nowMs).getTime()), "Invalid calculation time");
   assert(Number.isFinite(maxAgeMs) && maxAgeMs >= 0, "Invalid maximum observation age");
-  assert(Number.isFinite(reservePercent) && reservePercent >= 0 && reservePercent <= 100, "Invalid quota reserve");
+  assert(reservePercent === undefined || (Number.isFinite(reservePercent) && reservePercent >= 0 && reservePercent <= 100), "Invalid quota reserve");
   const byId = new Map();
   for (const account of accounts) {
     object(account, "quota account");
@@ -245,11 +267,14 @@ export function calculateHeadroom(accounts, options = {}) {
     : accounts;
   const report = {
     calculatedAt: new Date(nowMs).toISOString(),
-    reservePercent,
+    reservePercent: reservePercent ?? DEFAULT_RESERVE,
     accounts: selected.map((account) => {
-      const healthy = account.status === "ok";
+      const missingClaudeWindow = account.provider === "claude" && !hasClaudeWindows(account.windows);
+      const healthy = account.status === "ok" && !missingClaudeWindow;
       const windows = account.windows.map((window) => windowHeadroom(window, healthy, nowMs, maxAgeMs, reservePercent));
-      let status = healthy ? "unknown" : account.status === "partial" ? "partial" : "unavailable";
+      let status = "unavailable";
+      if (healthy) status = "unknown";
+      else if (account.status === "partial" || (account.status === "ok" && missingClaudeWindow)) status = "partial";
       let remainingPercent = null;
       let availablePercent = 0;
       if (healthy && windows.length) {
@@ -271,12 +296,12 @@ export function calculateHeadroom(accounts, options = {}) {
         tier,
         remainingPercent,
         availablePercent,
-        score: status === "ok" || status === "reserve" ? rankScore(windows, nowMs, reservePercent, tier) : 0,
+        score: status === "ok" || status === "reserve" ? rankScore(windows, nowMs, tier) : 0,
         windows
       };
     })
   };
-  if (resetOffers !== undefined) report.resetRecommendations = recommendResets(report.accounts, resetOffers, nowMs, reservePercent);
+  if (resetOffers !== undefined) report.resetRecommendations = recommendResets(report.accounts, resetOffers, nowMs, report.reservePercent);
   return report;
 }
 

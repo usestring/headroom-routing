@@ -183,7 +183,7 @@ export interface QuotaWindow {
   observedAt: string | null;
   /** Newest supporting observation when `observedAt` is the oldest of several; checked for future skew. */
   latestObservedAt?: string | null;
-  /** ISO 8601 time the window refills. */
+  /** ISO 8601 time the window refills. May be null for an unused window with a known duration. */
   resetsAt: string | null;
   durationHours?: number;
   burnPercentPerHour?: number | null;
@@ -217,6 +217,7 @@ export interface ResetRecommendation {
 export interface HeadroomOptions {
   nowMs?: number;
   maxAgeMs?: number;
+  /** Fixed reserve override. By default the reserve tapers with time to reset when the duration is known. */
   reservePercent?: number;
   /** When false, an account at or below the reserve stays usable in the `reserve` tier. Default true. */
   strictReserve?: boolean;
@@ -249,6 +250,7 @@ export interface AccountHeadroom {
 
 export interface HeadroomReport {
   calculatedAt: string;
+  /** Fixed override when supplied, otherwise the 10% fallback for windows without a known duration. */
   reservePercent: number;
   accounts: AccountHeadroom[];
   resetRecommendations?: ResetRecommendation[];
