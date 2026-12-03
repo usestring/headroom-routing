@@ -16,7 +16,7 @@ Options:
   --provider <name>           With --select, consider only this provider; repeat for several
   --preferred <provider>      With --select, break score ties toward this provider
   --deprioritize <provider>   With --select, rank this provider after all others; repeat for several
-  --reserve <percent>         Allowance held back on every window (default 10)
+  --reserve <percent>         Override the default reserve with a fixed percentage
   --strict-reserve <bool>     true (default): an account at or below the reserve is unusable;
                               false: it stays usable but ranks after every account above it
   --max-age-seconds <n>       Oldest acceptable observation (default 120)

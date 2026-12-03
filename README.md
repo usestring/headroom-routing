@@ -39,11 +39,9 @@ The smaller Go API uses a `headroom / hoursUntilReset^2` ranking heuristic. It n
 forecast nor maintains the ledger. The inverse-square weighting has no optimality claim from the
 inventory or revenue-management results above.
 
-The Go and JavaScript quota layers are two implementations of **one** policy, and
-[`conformance/`](conformance/README.md) is its canonical statement: language-agnostic fixtures that
-both `go test ./...` and `npm test` must pass. Divergence between the languages is a failing suite,
-not a documented difference; cases where they still disagree are recorded as explicit `xfail`
-entries that fail when they start passing.
+The Go and JavaScript quota layers share a policy defined by the
+[conformance fixtures](conformance/README.md). Both `go test ./...` and `npm test` verify
+the same admission and ranking decisions.
 
 Automatic reserve sizing from aggregate sensitive demand and relative service value is not
 implemented. The [detailed comparison and code map](docs/related-algorithms.md) explains the
@@ -95,15 +93,19 @@ The command also accepts a quota report with `sources` and `resetTimeline` array
 Each window reports:
 
 - `remainingPercent`: allowance left now, floored at zero when usage runs over.
-- `availablePercent`: allowance left after the reserve, 10% by default.
+- `availablePercent`: allowance left after the reserve. For a known window duration the reserve
+  tapers from 15% to 5% as reset approaches. Windows without a known duration use 10%.
+  Set `reservePercent` (`--reserve`) to use a fixed percentage for every window.
 - `projectedUnusedPercent`: estimated allowance still unused at reset if the current pace continues,
   or `null` when there is no basis for an estimate. `burnBasis` records whether the pace was
   measured (`burnPercentPerHour`) or derived from average use since the window opened.
 
-An account takes the lowest value across its windows. An account is unusable if any window's reading
-is missing, older than two minutes, dated more than five seconds in the future, or past its reset
-time. With `strictReserve: false` (`--strict-reserve false`), an account at or below the reserve
-remains usable but ranks after every account above it, so interactive work can spend quota to zero.
+An account takes the lowest value across its windows. Claude needs both a five-hour and an
+account-wide weekly window. An unused window with a known duration and no reset timestamp has
+its full period ahead of it. A reading older than two minutes, dated more than five seconds in
+the future, or past its reset cannot authorize work. With `strictReserve: false`
+(`--strict-reserve false`), an account inside the reserve stays usable at lower priority until
+it exhausts its allowance.
 
 Ranking scores each weekly or monthly window by spare allowance divided by the squared hours until
 reset, then takes the account's lowest score. The account whose allowance would expire soonest
