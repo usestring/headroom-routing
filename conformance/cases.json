@@ -162,5 +162,34 @@
       }
     ],
     "want": { "rank": ["refilling", "wide"] }
+  },
+  {
+    "name": "rank-weekly-score-tie",
+    "why": "Equal weekly scores sort by account ID when both five-hour windows permit a launch.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "zulu",
+        "windows": {
+          "five_hour": { "usedPercent": 10, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 40, "resetsAt": "2026-12-04T18:05:00Z" }
+        }
+      },
+      {
+        "id": "alpha",
+        "windows": {
+          "five_hour": { "usedPercent": 60, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 40, "resetsAt": "2026-12-04T18:05:00Z" }
+        }
+      },
+      {
+        "id": "exhausted",
+        "windows": {
+          "five_hour": { "usedPercent": 100, "resetsAt": "2026-11-29T20:55:00Z" },
+          "seven_day": { "usedPercent": 10, "resetsAt": "2026-11-30T18:05:00Z" }
+        }
+      }
+    ],
+    "want": { "rank": ["alpha", "zulu"] }
   }
 ]
