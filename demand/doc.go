@@ -1,4 +1,4 @@
-// Package route is the client half of the module: how a producer of agent
+// Package demand is the client half of the module: how a producer of agent
 // work chooses where to send each unit of it, among the destinations it can
 // reach. A destination is a supplier's pool, an account the client holds
 // itself, or a pay-per-use key.
@@ -21,4 +21,4 @@
 // fewest are blocked and the least quota expires unused.
 //
 // Status: types only. See docs/design/go-consolidation.md.
-package route
+package demand
