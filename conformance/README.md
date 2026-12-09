@@ -68,7 +68,7 @@ implementation continues to make the specified decisions.
 The Go `quota` runner expresses this as a `quota.Policy`: `DefaultPolicy()` with
 `Required: ["five_hour", "seven_day"]`, each window given its `Kind` and `Length` from the rules
 above and its share as `usedPercent / 100`. It orders the usable accounts from each `Standing`'s
-`Expiring` and `ResetsAt`, which is the order the `route` package's ranking must reproduce.
+`Expiring` and `ResetsAt`, which is the order the `demand` package's ranking must reproduce.
 
 ## Canonical reason vocabulary
 
