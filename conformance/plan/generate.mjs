@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates the route/plan conformance fixtures from the JavaScript reference in src/.
+// Generates the demand/plan conformance fixtures from the JavaScript reference in src/.
 // Run `node conformance/plan/generate.mjs` after changing the reference or a case here;
 // tests/fixtures.test.mjs fails until the checked-in files match. See README.md.
 import { AssertionError } from "node:assert";
