@@ -1,0 +1,3264 @@
+{
+  "generated": "node conformance/plan/generate.mjs; do not edit by hand",
+  "kind": "allocation",
+  "windows": { "session": { "kind": "burst", "length": 300 }, "weekly": { "kind": "budget", "length": 10080 } },
+  "cases": [
+    {
+      "name": "reserve-in-one-transition",
+      "why": "An allocation returns its selection and reservation as one state transition.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "idle-launches-admit-four",
+      "why": "Repeated idle launches against one reading admit four and then wait.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-0", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-1", "at": 0, "estimatedUnits": 10, "expectedRevision": 1 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 194.4,
+                "admissionPressure": 64
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 194.4, "admissionPressure": 64
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 30, "weeklyRemaining": 490 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-2", "at": 0, "estimatedUnits": 10, "expectedRevision": 2 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 374.4,
+                "admissionPressure": 81
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 374.4, "admissionPressure": 81
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 20, "weeklyRemaining": 480 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-3", "at": 0, "estimatedUnits": 10, "expectedRevision": 3 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 621.6,
+                "admissionPressure": 100
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 621.6, "admissionPressure": 100
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 470 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-3", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 4
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-4", "at": 0, "estimatedUnits": 10, "expectedRevision": 4 },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": 300,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 500, "earlyExpiryUnitMinutes": 500, "sessionExposure": 915,
+                "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 460 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-3", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 4
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent-5", "at": 0, "estimatedUnits": 10, "expectedRevision": 4 },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": 300,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 500, "earlyExpiryUnitMinutes": 500, "sessionExposure": 915,
+                "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 460 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  },
+                  {
+                    "id": "agent-3", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject-stale-revision",
+      "why": "A stale revision cannot reserve more work.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "second", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": { "error": "routing state changed; reload before allocating" }
+        }
+      ]
+    },
+    {
+      "name": "retry-returns-existing",
+      "why": "A launch retry returns the existing reservation without reserving twice.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "already_reserved",
+            "selectedId": "a",
+            "decision": null,
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "retry-after-newer-report",
+      "why": "An accepted launch stays idempotent after a newer report.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 10,
+            "expectedRevision": 1
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 10,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "already_reserved",
+            "selectedId": "a",
+            "decision": null,
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 10,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject-clock-backwards",
+      "why": "New allocations cannot move the decision clock backwards.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 10, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                "sessionExposure": 79.96666666666667, "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 79.96666666666667, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 10,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "new", "at": 5, "estimatedUnits": 10, "expectedRevision": 1 },
+          "want": { "error": "allocation time cannot move backwards" }
+        }
+      ]
+    },
+    {
+      "name": "delayed-report-keeps-allocation-time",
+      "why": "A newer but delayed report keeps the latest allocation time.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 10, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                "sessionExposure": 79.96666666666667, "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 79.96666666666667, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 10,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 5,
+            "expectedRevision": 1
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 5,
+              "lastAllocatedAt": 10,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "new", "at": 5, "estimatedUnits": 10, "expectedRevision": 2 },
+          "want": { "error": "allocation time cannot move backwards" }
+        }
+      ]
+    },
+    {
+      "name": "reject-retry-new-estimate",
+      "why": "A retry cannot change the estimated cost.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 20, "expectedRevision": 1 },
+          "want": { "error": "conflicting launch retry" }
+        }
+      ]
+    },
+    {
+      "name": "reject-retry-excludes-account",
+      "why": "A retry cannot exclude the reserved subscription.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 1, "allowedIds": [] },
+          "want": { "error": "retry excludes the reserved subscription" }
+        }
+      ]
+    },
+    {
+      "name": "completed-id-cannot-relaunch",
+      "why": "A completed launch id cannot launch a second process.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 0, "completed": true }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 2 },
+          "want": {
+            "status": "already_reserved",
+            "selectedId": "a",
+            "decision": null,
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 0, "completed": true }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "waiting-then-reserved",
+      "why": "A waiting launch leaves state unchanged and succeeds after a report.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 10, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 10, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": 300,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 500, "earlyExpiryUnitMinutes": 500, "sessionExposure": 132.6,
+                "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 500 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 10, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 0
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 1,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 1, "estimatedUnits": 10, "expectedRevision": 1 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                "sessionExposure": 81.43666666666667, "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.43666666666667, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 1,
+              "revision": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "allowed-ids-honored",
+      "why": "Allocation honours allowed ids.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              },
+              {
+                "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                },
+                {
+                  "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0, "allowedIds": ["b"] },
+          "want": {
+            "status": "reserved",
+            "selectedId": "b",
+            "decision": {
+              "selectedId": "b",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 990, "earlyExpiryUnitMinutes": 990, "sessionExposure": 150.2,
+                "admissionPressure": 85
+              },
+              "plan": ["b"],
+              "candidates": [
+                {
+                  "id": "b",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 990, "earlyExpiryUnitMinutes": 990,
+                    "sessionExposure": 150.2, "admissionPressure": 85
+                  },
+                  "plan": ["b"]
+                }
+              ],
+              "projectedHeadroom": [
+                { "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 },
+                { "id": "b", "sessionRemaining": 40, "weeklyRemaining": 500 }
+              ],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                },
+                {
+                  "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "b", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "forecast-preserves-capacity",
+      "why": "Allocation keeps capacity for forecast demand.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 20, "sessionResetAt": 300, "sessionBuffer": 0,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 60
+              },
+              {
+                "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 20, "sessionResetAt": 300, "sessionBuffer": 0,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 60
+                },
+                {
+                  "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "agent",
+            "at": 0,
+            "estimatedUnits": 10,
+            "expectedRevision": 0,
+            "forecast": [{ "at": 1, "units": 20, "allowedIds": ["a"] }]
+          },
+          "want": {
+            "status": "reserved",
+            "selectedId": "b",
+            "decision": {
+              "selectedId": "b",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 970, "earlyExpiryUnitMinutes": 4810570,
+                "sessionExposure": 181.48, "admissionPressure": 262
+              },
+              "plan": ["b", "a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 1, "expiredWeeklyUnits": 990, "earlyExpiryUnitMinutes": 4910790,
+                    "sessionExposure": 149.59999999999997, "admissionPressure": 117
+                  },
+                  "plan": ["a", null]
+                },
+                {
+                  "id": "b",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 970, "earlyExpiryUnitMinutes": 4810570,
+                    "sessionExposure": 181.48, "admissionPressure": 262
+                  },
+                  "plan": ["b", "a"]
+                }
+              ],
+              "projectedHeadroom": [
+                { "id": "a", "sessionRemaining": 20, "weeklyRemaining": 500 },
+                { "id": "b", "sessionRemaining": 40, "weeklyRemaining": 500 }
+              ],
+              "exploredStates": 4,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 20, "sessionResetAt": 300, "sessionBuffer": 0,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 60
+                },
+                {
+                  "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "b", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "remaining-and-debt-update-together",
+      "why": "Reported remaining and acknowledged debt update together.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": false, "weeklyIncluded": false
+                  }
+                ]
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 495, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 2,
+            "includedCharges": { "session": ["charge"], "weekly": ["charge"] }
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 495, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": true, "weeklyIncluded": true
+                  }
+                ]
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 0,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "second", "at": 1, "estimatedUnits": 30, "expectedRevision": 3 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 465, "earlyExpiryUnitMinutes": 465,
+                "sessionExposure": 173.01666666666668, "admissionPressure": 100
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 465, "earlyExpiryUnitMinutes": 465,
+                    "sessionExposure": 173.01666666666668, "admissionPressure": 100
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 30, "weeklyRemaining": 490 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 495, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false },
+                  { "id": "second", "subscriptionId": "a", "estimatedUnits": 30, "futureUnits": 30, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": true, "weeklyIncluded": true
+                  }
+                ]
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 1,
+              "revision": 4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "windows-acknowledge-independently",
+      "why": "A report may acknowledge one window's charges alone.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": false, "weeklyIncluded": false
+                  }
+                ]
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 2,
+            "includedCharges": { "session": ["charge"] }
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": true, "weeklyIncluded": false
+                  }
+                ]
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 0,
+              "revision": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject-older-snapshot",
+      "why": "An older snapshot cannot restore headroom after a newer report.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 30, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 10,
+            "expectedRevision": 0
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 30, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 10,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 5,
+            "expectedRevision": 1
+          },
+          "want": { "error": "observedAt must be a safe integer >= 10" }
+        }
+      ]
+    },
+    {
+      "name": "reject-same-time-contradiction",
+      "why": "A contradictory report at the same observation time is rejected.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 30, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 0,
+            "expectedRevision": 0
+          },
+          "want": { "error": "conflicting snapshot at the same observation time" }
+        }
+      ]
+    },
+    {
+      "name": "same-time-key-order",
+      "why": "The same reading with its fields in another order is not a contradiction.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "weeklyResetAt": 10080, "weeklyRemaining": 500, "weeklyCapacity": 1000, "sessionBuffer": 10,
+                "sessionResetAt": 300, "sessionRemaining": 50, "sessionCapacity": 100, "id": "a"
+              }
+            ],
+            "observedAt": 0,
+            "expectedRevision": 0
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 10, "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reject-same-time-erases-pending",
+      "why": "A reused observation cannot acknowledge spend recorded after it.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 5, "completed": false }
+                ],
+                "charges": [
+                  {
+                    "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                    "sessionIncluded": false, "weeklyIncluded": false
+                  }
+                ]
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 0,
+            "expectedRevision": 2,
+            "includedCharges": { "session": ["charge"] }
+          },
+          "want": { "error": "a reused observation cannot acknowledge new spend" }
+        }
+      ]
+    },
+    {
+      "name": "reject-stale-snapshot-writer",
+      "why": "A snapshot written against a stale revision cannot overwrite an allocation.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 0
+          },
+          "want": { "error": "routing state changed; reload before allocating" }
+        }
+      ]
+    },
+    {
+      "name": "reject-drop-reserved-account",
+      "why": "A snapshot cannot drop a subscription that holds reservations.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": { "subscriptions": [], "observedAt": 1, "expectedRevision": 1 },
+          "want": { "error": "snapshot cannot drop an account with retained reservations" }
+        }
+      ]
+    },
+    {
+      "name": "reject-unknown-included-charge",
+      "why": "A snapshot cannot acknowledge an unknown charge.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490, "sessionExposure": 81.6,
+                "admissionPressure": 49
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 81.6, "admissionPressure": 49
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 40, "weeklyRemaining": 500 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 1,
+            "includedCharges": { "session": ["missing"] }
+          },
+          "want": { "error": "unknown charge: missing" }
+        }
+      ]
+    },
+    {
+      "name": "reject-invalid-create",
+      "why": "Invalid quota is rejected before it is stored.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 1001, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": { "error": "remaining exceeds capacity" }
+        }
+      ]
+    },
+    {
+      "name": "reject-invalid-snapshot",
+      "why": "Invalid quota in a snapshot is rejected.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 1001, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 0
+          },
+          "want": { "error": "remaining exceeds capacity" }
+        }
+      ]
+    },
+    {
+      "name": "reject-negative-observation",
+      "why": "An observation time is a minute on the clock.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": -1
+          },
+          "want": { "error": "observedAt must be a safe integer >= 0" }
+        }
+      ]
+    },
+    {
+      "name": "reject-zero-estimate",
+      "why": "An allocation needs a positive estimate.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 0, "estimatedUnits": 0, "expectedRevision": 0 },
+          "want": { "error": "estimatedUnits must be a safe integer >= 1" }
+        }
+      ]
+    },
+    {
+      "name": "create-with-ledger",
+      "why": "A state can start from an existing ledger.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+              }
+            ],
+            "observedAt": 5,
+            "ledger": {
+              "agents": [
+                { "id": "carried", "subscriptionId": "a", "estimatedUnits": 30, "futureUnits": 30, "completed": false }
+              ],
+              "charges": []
+            }
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "carried", "subscriptionId": "a", "estimatedUnits": 30, "futureUnits": 30, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 5,
+              "lastAllocatedAt": 5,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "agent", "at": 5, "estimatedUnits": 10, "expectedRevision": 0 },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                "sessionExposure": 619.9333333333333, "admissionPressure": 100
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 490, "earlyExpiryUnitMinutes": 490,
+                    "sessionExposure": 619.9333333333333, "admissionPressure": 100
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 470 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "sessionBuffer": 10,
+                  "weeklyCapacity": 1000, "weeklyRemaining": 500, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  {
+                    "id": "carried", "subscriptionId": "a", "estimatedUnits": 30, "futureUnits": 30, "completed": false
+                  },
+                  { "id": "agent", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 5,
+              "lastAllocatedAt": 5,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "passes-spend-timing-and-planner",
+      "why": "The allocator passes expected spend timing and planner settings through.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300,
+                "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10
+              },
+              {
+                "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300,
+                "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10080
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300,
+                  "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10
+                },
+                {
+                  "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300,
+                  "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "idle", "at": 0, "estimatedUnits": 2, "expectedRevision": 0, "spendAt": 20, "planner": "beam",
+            "beamWidth": 8
+          },
+          "want": {
+            "status": "reserved",
+            "selectedId": "later",
+            "decision": {
+              "selectedId": "later",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 4,
+                "admissionPressure": 4
+              },
+              "plan": ["later"],
+              "candidates": [
+                {
+                  "id": "early",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 200, "earlyExpiryUnitMinutes": 1007200,
+                    "sessionExposure": 6.4, "admissionPressure": 6.4
+                  },
+                  "plan": ["early"]
+                },
+                {
+                  "id": "later",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198,
+                    "sessionExposure": 4, "admissionPressure": 4
+                  },
+                  "plan": ["later"]
+                }
+              ],
+              "projectedHeadroom": [
+                { "id": "early", "sessionRemaining": 4, "weeklyRemaining": 100 },
+                { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+              ],
+              "exploredStates": 0,
+              "planner": "beam",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300,
+                  "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10
+                },
+                {
+                  "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300,
+                  "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "idle", "subscriptionId": "later", "estimatedUnits": 2, "futureUnits": 2, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "retains-expiration",
+      "why": "The allocator keeps a subscription's expiration.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+                "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+                  "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": { "id": "late", "at": 0, "estimatedUnits": 2, "expectedRevision": 0, "spendAt": 10 },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+                "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+                  "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "classes-share-capacity",
+      "why": "Ordinary and reserve-allowed launches share one ledger across snapshots.",
+      "steps": [
+        {
+          "op": "create",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+              }
+            ]
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": { "agents": [], "charges": [] },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 0
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "ordinary", "at": 0, "estimatedUnits": 5, "expectedRevision": 0, "useReservedCapacity": false
+          },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 15, "earlyExpiryUnitMinutes": 15,
+                "sessionExposure": 6.85999999999999, "admissionPressure": 3.6
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 15, "earlyExpiryUnitMinutes": 15,
+                    "sessionExposure": 6.85999999999999, "admissionPressure": 3.6
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 5, "weeklyRemaining": 20 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "waiting", "at": 0, "estimatedUnits": 1, "expectedRevision": 1, "useReservedCapacity": false
+          },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+                "sessionExposure": 120.95999999999992, "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 15 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 1
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "sensitive", "at": 0, "estimatedUnits": 4, "expectedRevision": 1, "useReservedCapacity": true
+          },
+          "want": {
+            "status": "reserved",
+            "selectedId": "a",
+            "decision": {
+              "selectedId": "a",
+              "reason": "selected",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 0, "expiredWeeklyUnits": 16, "earlyExpiryUnitMinutes": 16,
+                "sessionExposure": 127.35999999999991, "admissionPressure": 10
+              },
+              "plan": ["a"],
+              "candidates": [
+                {
+                  "id": "a",
+                  "score": {
+                    "blockedRequests": 0, "expiredWeeklyUnits": 16, "earlyExpiryUnitMinutes": 16,
+                    "sessionExposure": 127.35999999999991, "admissionPressure": 10
+                  },
+                  "plan": ["a"]
+                }
+              ],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 4, "weeklyRemaining": 15 }],
+              "exploredStates": 1,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false },
+                  {
+                    "id": "sensitive", "subscriptionId": "a", "estimatedUnits": 4, "futureUnits": 4, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "overflow", "at": 0, "estimatedUnits": 1, "expectedRevision": 2, "useReservedCapacity": true
+          },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20, "sessionExposure": 336,
+                "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 11 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false },
+                  {
+                    "id": "sensitive", "subscriptionId": "a", "estimatedUnits": 4, "futureUnits": 4, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "sensitive", "at": 0, "estimatedUnits": 4, "expectedRevision": 2, "useReservedCapacity": true
+          },
+          "want": {
+            "status": "already_reserved",
+            "selectedId": "a",
+            "decision": null,
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                  "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false },
+                  {
+                    "id": "sensitive", "subscriptionId": "a", "estimatedUnits": 4, "futureUnits": 4, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 0,
+              "lastAllocatedAt": 0,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "op": "snapshot",
+          "input": {
+            "subscriptions": [
+              {
+                "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+                "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionReserve": 4, "sessionBuffer": 1
+              }
+            ],
+            "observedAt": 1,
+            "expectedRevision": 2
+          },
+          "want": {
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 1, "sessionCapacity": 10, "sessionRemaining": 10, "sessionReserve": 4,
+                  "sessionResetAt": 300, "weeklyCapacity": 20, "weeklyRemaining": 20, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false },
+                  {
+                    "id": "sensitive", "subscriptionId": "a", "estimatedUnits": 4, "futureUnits": 4, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 0,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "op": "allocate",
+          "input": {
+            "id": "after-snapshot", "at": 1, "estimatedUnits": 1, "expectedRevision": 3, "useReservedCapacity": true
+          },
+          "want": {
+            "status": "waiting",
+            "selectedId": null,
+            "decision": {
+              "selectedId": null,
+              "reason": "no_capacity",
+              "retryAt": null,
+              "score": {
+                "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+                "sessionExposure": 335.9666666666667, "admissionPressure": 0
+              },
+              "plan": [null],
+              "candidates": [],
+              "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 11 }],
+              "exploredStates": 2,
+              "planner": "exact",
+              "optimal": true
+            },
+            "state": {
+              "subscriptions": [
+                {
+                  "id": "a", "sessionBuffer": 1, "sessionCapacity": 10, "sessionRemaining": 10, "sessionReserve": 4,
+                  "sessionResetAt": 300, "weeklyCapacity": 20, "weeklyRemaining": 20, "weeklyResetAt": 10080
+                }
+              ],
+              "ledger": {
+                "agents": [
+                  { "id": "ordinary", "subscriptionId": "a", "estimatedUnits": 5, "futureUnits": 5, "completed": false },
+                  {
+                    "id": "sensitive", "subscriptionId": "a", "estimatedUnits": 4, "futureUnits": 4, "completed": false
+                  }
+                ],
+                "charges": []
+              },
+              "observedAt": 1,
+              "lastAllocatedAt": 0,
+              "revision": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
