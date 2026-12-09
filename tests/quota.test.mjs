@@ -44,7 +44,6 @@ test("unknown, stale, future, reset and unhealthy readings cannot grant optional
     [account([weekly({ usedPercent: null })]), "unknown"],
     [account([weekly({ observedAt: null })]), "unknown"],
     [account([weekly({ observedAt: at(1) })]), "unknown"],
-    [account([weekly({ resetsAt: at(200) })]), "unknown"],
     [account([weekly({ observedAt: at(-1) })]), "stale"],
     [account([weekly({ resetsAt: at(0) })]), "reset-unobserved"],
     [account([weekly({ resetsAt: null })]), "unknown"],
@@ -57,6 +56,12 @@ test("unknown, stale, future, reset and unhealthy readings cannot grant optional
     matches(result, { status, usable: false, availablePercent: 0, remainingPercent: null, score: 0 });
     assert.ok(result.windows.every((window) => window.projectedUnusedPercent === null));
   }
+});
+
+test("a reset beyond one period after the observation is read as one period after it", () => {
+  const rounded = calculate(account([weekly({ resetsAt: at(200) })]));
+  matches(rounded, { usable: true, status: "ok", remainingPercent: 80 });
+  assert.equal(rounded.windows[0].resetsAt, at(168));
 });
 
 test("freshness is recomputed on reuse and a passed reset does not invent a refill", () => {

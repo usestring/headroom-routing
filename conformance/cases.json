@@ -91,6 +91,21 @@
     "want": { "accounts": { "A": { "usable": false, "reason": "stale" } }, "rank": [] }
   },
   {
+    "name": "five-hour-reset-beyond-its-length",
+    "why": "A reset later than one period after the observation, as an upstream that rounds resets up reports, is read as one period after it, so the window stays usable.",
+    "now": "2026-11-29T18:05:00Z",
+    "accounts": [
+      {
+        "id": "A",
+        "windows": {
+          "five_hour": { "usedPercent": 20, "resetsAt": "2026-11-29T23:35:00Z" },
+          "seven_day": { "usedPercent": 20, "resetsAt": "2026-12-05T11:00:00Z" }
+        }
+      }
+    ],
+    "want": { "accounts": { "A": { "usable": true, "reason": "ok" } }, "rank": ["A"] }
+  },
+  {
     "name": "five-hour-window-missing",
     "why": "A reading without the five-hour window cannot say how close the burst cap is, so it authorizes nothing.",
     "now": "2026-11-29T18:05:00Z",

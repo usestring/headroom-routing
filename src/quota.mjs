@@ -122,17 +122,21 @@ function windowHeadroom(window, healthy, nowMs, maxAgeMs, reserve) {
   assert(measured == null || (Number.isFinite(measured) && measured >= 0), "Invalid quota burn rate");
   const observed = Date.parse(window.observedAt ?? "");
   const latest = window.latestObservedAt == null ? observed : Date.parse(window.latestObservedAt);
-  const reset = Date.parse(window.resetsAt ?? "");
+  let reset = Date.parse(window.resetsAt ?? "");
+  // A window refills at least once a period, so a later reset, such as one an upstream rounds up, cannot be the one
+  // that comes first: read it as one period after the observation, and carry that reset in the result.
+  const clamped = hours !== undefined && Number.isFinite(observed) && Number.isFinite(reset) && reset - observed > hours * HOUR_MS;
+  if (clamped) reset = observed + hours * HOUR_MS;
   let status = "ok";
   if (!healthy) status = "unavailable";
   else if (usedPercent === null || !Number.isFinite(observed) || (!unused && !Number.isFinite(reset)) || !Number.isFinite(latest)) status = "unknown";
   else if (Math.max(observed, latest) > nowMs + CLOCK_SKEW_MS) status = "unknown";
-  else if (hours !== undefined && reset - observed > hours * HOUR_MS) status = "unknown";
   else if (nowMs - observed > maxAgeMs) status = "stale";
   else if (reset <= nowMs) status = "reset-unobserved";
   const remainingPercent = status === "ok" ? Math.max(0, 100 - usedPercent) : null;
   const result = {
     ...window,
+    ...(clamped ? { resetsAt: new Date(reset).toISOString() } : {}),
     durationHours: hours,
     status,
     remainingPercent,
