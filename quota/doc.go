@@ -15,6 +15,8 @@
 // The legacy headroom package works in percentage points; it converts at its
 // boundary.
 //
-// Status: types only. The API is listed in docs/design/go-consolidation.md
-// and arrives with the port of the headroom package.
+// Assess decides whether a Reading may authorize work under a Policy and
+// returns its Standing. AssessFreeTier keeps what probes of a free tier
+// observed without turning it into a quota. The fixtures under conformance/
+// pin the decisions Assess makes.
 package quota

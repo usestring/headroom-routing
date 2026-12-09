@@ -34,7 +34,8 @@ type Window struct {
 	ResetsAt time.Time
 	// Length is the window's period; zero when unknown.
 	Length time.Duration
-	// ObservedAt is when the reading was taken at its source.
+	// ObservedAt is when the reading was taken at its source. A window
+	// without one cannot be judged fresh and is unread.
 	ObservedAt time.Time
 	// BurnPerHour is a measured pace of use in shares per hour; NaN when none
 	// was measured, in which case the average since the window opened is used.
@@ -94,11 +95,14 @@ type Policy struct {
 	// not apply.
 	Required []string
 	// Reserved protects further capacity per window name, as a share of the
-	// window, for work the caller authorizes with UseReserved.
+	// window below its Taper ceiling, for work the caller authorizes with
+	// UseReserved. An entry outside 0 to 1, or for a window the reading does
+	// not carry, makes the Policy invalid for that reading.
 	Reserved    map[string]float64
 	UseReserved bool
-	// Strict makes an account inside its reserve unusable. When false it
-	// stays usable at lower priority until the window is spent.
+	// Strict makes an account inside its Taper reserve unusable. When false
+	// it stays usable at lower priority until a window is spent; protected
+	// capacity still refuses.
 	Strict bool
 }
 
@@ -106,7 +110,8 @@ type Policy struct {
 type Reason string
 
 // The reasons a Standing reports. They are the vocabulary the conformance
-// fixtures pin.
+// fixtures pin. A usable account reports ok, or reserve when a non-strict
+// Policy lets it work inside its reserve.
 const (
 	ReasonOK               Reason = "ok"
 	ReasonUnread           Reason = "unread"
@@ -118,6 +123,18 @@ const (
 	ReasonInvalidOptions   Reason = "invalid_options"
 )
 
+// The further reasons a FreeTierStanding reports.
+const (
+	// ReasonUncalibrated is a free tier that answered, with no quota or reset
+	// known.
+	ReasonUncalibrated Reason = "uncalibrated"
+	// ReasonProbeError is a free tier whose latest probe failed for reasons
+	// of its own.
+	ReasonProbeError Reason = "probe_error"
+	// ReasonInvalid is a probe history that cannot be assessed.
+	ReasonInvalid Reason = "invalid"
+)
+
 // WindowStanding is one window assessed under a Policy.
 type WindowStanding struct {
 	Window
@@ -125,8 +142,11 @@ type WindowStanding struct {
 	// work; Headroom is Ceiling less Used.
 	Ceiling  float64
 	Headroom float64
-	// ProjectedUnused is the share still unused at reset at the current
-	// pace; NaN when there is no basis for an estimate.
+	// ProjectedUnused is the share still unused when the window's quota is
+	// lost, at its reset or the subscription's end, at the window's pace
+	// since the observation. NaN when there is no basis for an estimate: a
+	// window not yet started, or one without a measured pace that is under
+	// an hour into a known Length or of unknown Length.
 	ProjectedUnused float64
 	Reason          Reason
 }
@@ -139,12 +159,16 @@ type Standing struct {
 	// InReserve marks a usable account that is inside its reserve under a
 	// non-strict Policy.
 	InReserve bool
-	// Margin is the least headroom of any window and MarginWindow names it.
+	// Margin is the least headroom of any window and MarginWindow names it;
+	// NaN when no window's headroom is known.
 	Margin       float64
 	MarginWindow string
-	// Expiring is the headroom of the Budget or Credit window that binds
-	// soonest, ExpiringWindow names it and ResetsAt is when that quota is
-	// lost: the window's reset or the subscription's end, whichever is first.
+	// Expiring is the headroom of the Budget or Credit window that binds: the
+	// least headroom per squared hour left before its quota is lost.
+	// ExpiringWindow names it and ResetsAt is when that quota is lost: the
+	// window's reset, the end of its Length if it has not started, or the
+	// subscription's end, whichever is first. For an expired account
+	// ResetsAt is the subscription's end.
 	Expiring       float64
 	ExpiringWindow string
 	ResetsAt       time.Time
@@ -172,6 +196,7 @@ type FreeTierObservation struct {
 // FreeTierStanding keeps observed availability without inventing a numerical
 // quota or reset. It never authorizes a scored launch.
 type FreeTierStanding struct {
+	// Availability is "available", "exhausted" or "unknown".
 	Availability string
 	ObservedAt   time.Time
 	Fresh        bool
