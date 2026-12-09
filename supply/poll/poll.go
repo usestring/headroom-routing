@@ -122,8 +122,7 @@ func (s Schedule) Next(st State, now time.Time, rng Rand) time.Time {
 // failures it is Interval.
 func (s Schedule) Backoff(failures int) time.Duration {
 	s = s.resolved()
-	d := float64(s.Interval) * math.Pow(2, float64(max(failures, 0)))
-	return time.Duration(math.Min(d, float64(s.MaxBackoff)))
+	return min(scale(s.Interval, math.Pow(2, float64(max(failures, 0)))), s.MaxBackoff)
 }
 
 // Due is when a read planned for next may start: never within MinGap of
@@ -197,7 +196,18 @@ func (s Schedule) jitter(d time.Duration, rng Rand) time.Duration {
 	if s.Jitter == 0 {
 		return d
 	}
-	return time.Duration(float64(d) * (1 + s.Jitter*(2*rng.Float64()-1)))
+	return scale(d, 1+s.Jitter*(2*rng.Float64()-1))
+}
+
+// scale is d·f, held at the longest Duration. A float product at or past
+// 2^63 nanoseconds would otherwise wrap to a negative Duration, putting the
+// next read in the past.
+func scale(d time.Duration, f float64) time.Duration {
+	x := float64(d) * f
+	if x >= math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return time.Duration(x)
 }
 
 // resolved fills the fields left zero, or out of range, with the defaults.

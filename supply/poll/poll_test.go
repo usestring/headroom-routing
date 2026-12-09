@@ -84,6 +84,29 @@ func TestBackoff(t *testing.T) {
 	}
 }
 
+// A backoff or jittered gap past the longest Duration holds there instead of
+// wrapping negative.
+func TestLongestBackoffHolds(t *testing.T) {
+	const longest = time.Duration(math.MaxInt64)
+	for _, s := range []Schedule{
+		{Interval: time.Hour, MaxBackoff: longest, Jitter: 0.5},
+		{Interval: longest, Jitter: 0.5},
+	} {
+		for _, failures := range []int{0, 1, 62, 63, 5000} {
+			if got := s.Backoff(failures); got <= 0 || got > longest {
+				t.Errorf("Backoff(%d) at %v = %v, want positive", failures, s.Interval, got)
+			}
+		}
+		if got := s.Backoff(5000); got != longest {
+			t.Errorf("Backoff(5000) at %v = %v, want the longest Duration", s.Interval, got)
+		}
+		st := State{LastServed: t0, LastPoll: t0, Failures: 5000}
+		if got := s.Next(st, t0, &fixed{u: 0.99}); !got.After(t0) {
+			t.Errorf("Next after 5000 failures at %v = %v, want after now", s.Interval, got.Sub(t0))
+		}
+	}
+}
+
 func TestNext(t *testing.T) {
 	now := t0
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
