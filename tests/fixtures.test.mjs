@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { build, evaluate, fixtureFiles, render } from "../conformance/plan/generate.mjs";
 
-// The route/plan fixtures are generated from this reference. These tests fail when a checked-in
+// The demand/plan fixtures are generated from this reference. These tests fail when a checked-in
 // file no longer matches the generator, and replay every case from the parsed file alone, the way
 // another implementation's runner reads it. See ../conformance/plan/README.md.
 

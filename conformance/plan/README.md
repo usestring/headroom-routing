@@ -1,7 +1,7 @@
 # Planner, ledger, allocation and cost fixtures
 
 These fixtures state what the forecast planner, the reservation ledger, allocation and the cost
-estimate must do. Every port of `route/plan` runs them. The JavaScript reference in `src/`
+estimate must do. Every port of `demand/plan` runs them. The JavaScript reference in `src/`
 generates them, so they cannot drift from it:
 
 ```sh
@@ -100,7 +100,7 @@ an allocation, so the revision advances by one. `decision` is a planner selectio
 
 ## Field names
 
-| Reference | Go (`route/plan`) |
+| Reference | Go (`demand/plan`) |
 | --- | --- |
 | `session{Capacity,Remaining,ResetAt,Buffer,Reserve}` | `Subscription.Burst.{Capacity,Remaining,ResetAt,Buffer,Reserve}`; `Length` from `windows.session` |
 | `weekly{Capacity,Remaining,ResetAt,Buffer,Reserve}` | `Subscription.Budget.*`; `Length` from `windows.weekly` |
@@ -120,7 +120,7 @@ an allocation, so the revision advances by one. `decision` is a planner selectio
 ### Absent fields
 
 An absent field takes the reference's default. A runner leaves it at Go's zero value, which
-`route/plan` takes to mean the same default.
+`demand/plan` takes to mean the same default.
 
 | Field | Default |
 | --- | --- |
