@@ -87,7 +87,7 @@ github.com/usestring/headroom-routing
 Rules:
 
 - One module, one version. `supply/...` and `demand/...` import `quota` and never each other.
-  `supply/forecast` imports nothing from the module. `quota` imports only the standard library.
+  `supply/forecast` imports nothing from the module; `supply/reserve` imports it for the owner fits. `quota` imports only the standard library.
 - The module has no third-party dependencies.
 - No package reads a clock, a network, a file or an environment variable. Callers pass `now`.
   Randomness comes in as an interface or a seed.
@@ -141,12 +141,25 @@ func (p *Placer) Settle(now time.Time, session, account string, ok bool)
 func (p *Placer) Forget(account string, now time.Time)
 func (p *Placer) Observe(account string, windows []quota.Window, weight float64)
 func (p *Placer) Committed(account string, now time.Time) float64
+func (p *Placer) AddServed(account string, n float64)
+func (p *Placer) Lookup(scope, session string) (Binding, bool)
 func (p *Placer) Bindings() []Binding
 func (p *Placer) Restore(bs []Binding, now time.Time) int
 func (p *Placer) Learned() []Learned
 func (p *Placer) RestoreLearned(ls []Learned) int
 func Pace(c Candidate, capacity func(window string) float64, now time.Time) float64
 ```
+
+The port added what the proxy's behaviour needs and the skeleton lacked: `AddServed` counts
+other replicas' requests in capacity learning; `Lookup` lets a caller that admits a request only on
+some accounts refuse a session bound elsewhere instead of moving it; `Candidate.Capacity` carries a
+window's known capacity, such as a credit allowance; `Candidate.Unsteered` exempts an account never
+read by design from the fresh ramp; `Request.StrictTierOrder` honours a caller-chosen tier order;
+`Decision.Warm` and `Decision.ReadNow` report a move that left a hot cache and the first blind
+session on a new account; `Params.FreshGrace`; `Binding.Started` and `Binding.Count`; and the
+keep-alive declines `unavailable`, `draining` and `over_target`. `Committed` is this process's
+burn only, the value a replica reports to the others; `Restore` also takes another replica's
+binding when it was bound later.
 
 The package publishes the whole session ledger, not only the pace and sampling maths. A session to a
 bound account follows M0 to M3: a hot session stays (M0) unless its account is gone, cooling or at
@@ -167,15 +180,36 @@ caller's.
 func DefaultPolicy() Policy
 func (p Policy) Keep(l Levels, until time.Duration, ownerNeed float64) (long, short float64)
 func Evaluate(p Policy, in Input, now time.Time) Verdict
-func OwnerScale(s Slowdown, rate, longPerShort float64, roomLong, untilShort, roomShort float64) (need, scale float64)
-func OutsideUse(deltas, served []float64, kappa float64) float64
-func (b BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func OwnerScale(s Slowdown, rate, longPerShort, untilLong, roomLong, untilShort, roomShort float64) (need, scale float64)
+func OutsideUse(samples []Sample, from time.Time, kappa float64) float64
+func FitOwner(long, short []forecast.Reading, served []float64) (kappa, rho float64)
+func (o *OwnerPace) Spend(units float64)
+func (o *OwnerPace) Unknown()
+func (o *OwnerPace) Read(at time.Time, u float64, reset time.Time, kappa float64, s Slowdown)
+func (o *OwnerPace) Rate(s Slowdown, now time.Time) float64
+func (b *BufferState) Allow(c BufferClass, buf Buffer, now time.Time) bool
+func (b *BufferState) Serve(class string, buf Buffer, now time.Time)
+func (b *BufferState) AddTokens(class string, n int64)
+func (b *BufferState) End()
+func (b *BufferState) Active(buf Buffer, now time.Time) bool
 ```
+
+`Evaluate` takes what a caller's runtime resolves as inputs: the owner's lose-it need, the
+forecast-mode floor needs with their basis, the owner's pace, the long-per-short ratio, an estimate
+for a short window the reading leaves out, and the overage requests billed today against the
+account's daily allowance. `Input.Protected` and `Input.Unsteered` carry the group's protection
+and whether it routes without readings, because the overage guard applies to every account. The
+verdict adds `LongTarget` and `ShortTarget` beside the ceilings, since the owner slowdown moves
+only the targets. A buffer activation's rest starts when its expiry is first seen, so
+`BufferState` is updated in place by its methods and by `Evaluate` through `Input.Buffer`.
+`Policy.Keep` is the lending rule `forecast.Lend.Keep` also applies; `supply/forecast` imports
+nothing from the module, so N3 keeps its own copy of it.
 
 ### supply/forecast
 
 Ported from the proxy with its exported names, plus these generalizations: groups become pools,
-model families become caller-indexed cost classes, and the embedded weekly prior is removed.
+model families become caller-indexed cost classes, the embedded weekly prior is removed, and the
+owner baseline takes the use rate assumed for a pool with no history as `prior`.
 
 ```go
 func DefaultModels() []Model
@@ -190,7 +224,7 @@ func LastReset(rs []Reading) int
 func OwnerUsage(use, served []float64) (owner []float64, kappa float64, ok bool)
 func SplitTrusted(use, served []float64) bool
 func WithoutCaps(rs []Reading) []Reading
-func FitOwnerBaseline(series []OwnerSeries) *OwnerBaseline
+func FitOwnerBaseline(series []OwnerSeries, prior float64) *OwnerBaseline
 func (b *OwnerBaseline) Need(k int, from time.Time, hours, q float64) float64
 func Simulate(use func(hours float64) float64, accts []Account, horizon int) Outcome
 func RefusalStart(now, until time.Time, accts []ServeAccount, demand float64) (time.Time, bool)
@@ -206,13 +240,21 @@ func FitWindowValue(blocks []CostBlock, prior []float64, draws int, seed uint64)
 ### supply/budget
 
 ```go
+func AccountWindows(spend, perWindow []float64) float64
 func Used(h Hourly, span time.Duration, now time.Time) float64
 func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool
-func Admit(c Caps, used map[string]float64, newSession bool, use func(span time.Duration) []float64) Admission
+func Check(c Caps, h Hourly, now time.Time, newSession bool) CheckResult
+func (p Policy) For(names ...string) Caps
+func (p Policy) ForLabel(label string, labelOf func(name string) string) Caps
 func ExpiringSpare(lots []Lot, rate float64, s Spare) (spare, binding float64)
 func WaterFill(spare float64, drawn []float64) (level float64)
 func Refresh(prev Release, lots []Lot, rate float64, drawn []float64, s Spare) Release
 ```
+
+`Check` takes the consumer's hourly use and `now`, since the time until use falls back under a
+cap depends on where `now` sits in its hour. A `Policy` holds the default caps and per-consumer
+overrides by name; `ForLabel` finds an override written by name for a consumer known only by a
+label made from it. The module ships no caps.
 
 ### supply/poll
 
@@ -220,7 +262,18 @@ func Refresh(prev Release, lots []Lot, rate float64, drawn []float64, s Spare) R
 func DefaultSchedule() Schedule
 func (s Schedule) Next(st State, now time.Time, rng Rand) time.Time
 func (s Schedule) Backoff(failures int) time.Duration
+func (s Schedule) Draw(rng Rand) Rand
+func (s Schedule) Soon(now time.Time, rng Rand) time.Time
+func (s Schedule) Due(st State, next time.Time) time.Time
+func (s Schedule) Dormant(st State, now time.Time) bool
 ```
+
+The caller does the reading and keeps each account's next read time. `Next` gives it when a read
+ends, `Soon` places a read asked for out of schedule, and `Due` holds the minimum gap and the
+cooling bound when the caller picks which accounts to read. `Dormant` tells the caller when a
+request should wake an account with `Soon`. Reads end in any order, so the caller takes each read's
+jitter with `Draw` when it dispatches the read, in dispatch order, and passes it to `Next`: one seed
+then gives one schedule.
 
 ### demand
 
@@ -245,17 +298,23 @@ func (l Ledger) Reserve(id, subscriptionID string, estimatedUnits int) (Ledger, 
 func (l Ledger) RecordSpend(c Charge) (Ledger, error)
 func (l Ledger) ReviseFutureSpend(agentID string, futureUnits int) (Ledger, error)
 func (l Ledger) Complete(agentID string) (Ledger, error)
-func (l Ledger) Acknowledge(burst, budget []string) Ledger
+func (l Ledger) Acknowledge(burst, budget []string) (Ledger, error)
 func (l Ledger) ProjectedSpend(s Subscription) (future, burst, budget int)
-func NewState(subs []Subscription, ledger Ledger, observedAt Minute) State
+func NewState(subs []Subscription, ledger Ledger, observedAt Minute) (State, error)
 func Allocate(s State, a Allocation) (Result, error)
 func ApplySnapshot(s State, snap Snapshot) (State, error)
-func EstimateUnits(history []int, o EstimateOptions) Estimate
+func EstimateUnits(history []int, o EstimateOptions) (Estimate, error)
 ```
 
 The JavaScript planner names its two windows session and weekly and fixes their lengths. The Go
 port names them by kind (`Burst`, `Budget`) and takes each window's `Length` as input. The fixtures
 carry the lengths, and the Go fixture runner maps the JavaScript field names.
+
+`Score.BurstExposure` and `Score.AdmissionPressure` are `float64`: both are fractional sums, and
+`CompareScores` treats differences within 1e-9 as ties. `Subscription.ExpiresAt` and
+`EstimateOptions.Quantile` are pointers, because minute 0 and quantile 0 are valid values. The
+other zero fields of `Input`, `Request` and `EstimateOptions` take the defaults. `Acknowledge`,
+`NewState` and `EstimateUnits` return errors for the inputs the reference rejects.
 
 ## What stays private
 
@@ -327,8 +386,8 @@ node uses lands that change as its own small PR first, owned by the package's no
 | N8 | `supply/poll` | `supply/poll/*.go` | N0 |
 | N9 | `supply` reset offers | `supply/resets*.go` | N1 |
 | N10 | JS fixture generation for planner, ledger, allocation and cost | `conformance/plan/`, `tests/fixtures.test.mjs` | N0 |
-| N11 | `demand/plan` ledger, allocation and cost | `demand/plan/{ledger,allocate,cost}*.go` | N10 |
-| N12 | `demand/plan` exact and beam planner | `demand/plan/{planner,score}*.go` | N11 |
+| N11 | `demand/plan` ledger, allocation, cost, and the exact and beam planner that `Allocate` calls | `demand/plan/*.go` | N10 |
+| N12 | Merged into N11, because allocation cannot pass its fixtures without the planner | none | N11 |
 | N13 | `demand`: rank, switching, admission, selector, fallback | `demand/*.go` | N1 |
 | N14 | `headroom` becomes a facade over `quota`, `demand` and `supply` | `headroom/*.go` | N1, N9, N13 |
 | N15 | `cmd/headroom` and `cmd/headroom-replay` | `cmd/` | N1, N12, N13 |
@@ -361,7 +420,7 @@ old and the new code on the same recorded inputs before the old code is deleted:
 2. `internal/org/routing` keeps the runtime, topology, configuration, metrics and replica sharing. It
    builds `place.Candidate` values from its readings and calls `place.Placer.Route`. It calls
    `reserve.Evaluate` for holds and borrow states.
-3. `internal/org/keyusage` keeps counting and reporting, and calls `budget.Admit` and
+3. `internal/org/keyusage` keeps counting and reporting, and calls `budget.Check` and
    `budget.Refresh`.
 4. `internal/quotapoll` keeps its readers and HTTP, and calls `poll.Schedule.Next`.
 

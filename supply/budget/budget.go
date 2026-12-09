@@ -14,8 +14,19 @@ type Caps struct {
 	Windows   []Cap
 	Unlimited bool
 	// NewSessionShare is the share of a cap at which a request that starts a
-	// session is refused.
+	// session is refused. Outside (0, 1) new sessions keep the whole cap.
 	NewSessionShare float64
+}
+
+// Policy is every consumer's caps: Default, and Overrides by consumer name.
+// The module ships no caps; they are the caller's measure of its own pool.
+type Policy struct {
+	Default Caps
+	// Overrides are per-consumer caps by name, compared without case or
+	// surrounding space. An override names only the caps it changes: a
+	// window it leaves out keeps Default's, and a zero NewSessionShare takes
+	// Default's.
+	Overrides map[string]Caps
 }
 
 // Trigger says when caps apply: while the pool's forecast run-out is closer
@@ -27,17 +38,18 @@ type Trigger struct {
 }
 
 // Hourly is one consumer's use per whole hour, in account-windows, oldest
-// first.
+// first: Units[i] is the use of the hour starting i hours after Start. The
+// hour now falls in holds the use so far.
 type Hourly struct {
 	Start time.Time
 	Units []float64
 }
 
-// Admission is a cap check's answer.
-type Admission struct {
-	Admit bool
+// CheckResult is Check's answer.
+type CheckResult struct {
+	Allowed bool
 	// Window names the cap that refused; RetryAfter is when use falls back
-	// under it with no further draw, clamped by the caller's bounds.
+	// under it with no further draw. Callers clamp it to their own bounds.
 	Window     string
 	RetryAfter time.Duration
 }

@@ -35,7 +35,28 @@
 //
 // Bindings and Restore export and reload the ledger as plain values, and
 // Learned and RestoreLearned the learned capacities; storing or sharing them
-// between replicas is the caller's.
+// between replicas is the caller's. Restore also takes a binding another
+// replica made, moving a session only to a binding bound later than its own.
+// RemoteLoad adds other replicas' burn to placement and AddServed their
+// requests to capacity learning.
 //
-// Status: types only. See docs/design/go-consolidation.md.
+// # Readings and capacity
+//
+// Each candidate brings its windows as last read. An unread window is taken
+// as empty, so a new account gets a session and produces a reading; the
+// fresh ramp bounds how many it takes blind. A window's capacity in requests
+// is learned per account from successive readings, as the change in use over
+// the requests served between them, starting from PriorCapacity scaled by
+// Weight. A window with no prior is learned from observation only: until its
+// first estimate it limits neither pace nor drain, and a new account with
+// such a window stays within the fresh ramp. Use that arrives while nothing
+// was served is someone else's and is not charged to placed requests. A
+// Credit window's capacity is usually known (Candidate.Capacity) and is not
+// learned; it is paced to finish ahead of its refresh, takes its tier's new
+// sessions while behind that pace, and never serves a keep-alive.
+//
+// A caller that admits a request only on some accounts uses Lookup: it
+// refuses the request when the session is bound to an account it rules out,
+// rather than moving the session off its cache, and otherwise passes only
+// the accounts it allows.
 package place

@@ -269,7 +269,7 @@ function plannerCases() {
     cases.push(plan(`spend-vs-expiry-${spendAt}`, "Expected spend must happen strictly before a fixed expiration.",
       [sub("a", { expiresAt: 10 })], [req(2, 0, { spendAt })]));
   }
-  for (const expiresAt of [9, 10]) {
+  for (const expiresAt of [0, 9, 10]) {
     cases.push(plan(`expired-at-${expiresAt}`, "An expired subscription has no headroom and no retry time.",
       [sub("a", { expiresAt })], [req(2, 10)], { now: 10 }));
   }

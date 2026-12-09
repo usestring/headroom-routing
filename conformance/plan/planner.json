@@ -4484,6 +4484,35 @@
       }
     },
     {
+      "name": "expired-at-0",
+      "why": "An expired subscription has no headroom and no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 0
+          }
+        ],
+        "requests": [{ "at": 10, "units": 2 }],
+        "now": 10
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
       "name": "expired-at-9",
       "why": "An expired subscription has no headroom and no retry time.",
       "input": {
