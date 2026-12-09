@@ -1,0 +1,184 @@
+{
+  "generated": "node conformance/plan/generate.mjs; do not edit by hand",
+  "kind": "cost",
+  "cases": [
+    {
+      "name": "no-history-fallback",
+      "why": "With no history the stated default applies.",
+      "history": [],
+      "options": { "defaultUnits": 12 },
+      "want": { "units": 12, "sampleCount": 0, "source": "fallback", "mode": "quantile" }
+    },
+    {
+      "name": "defaults-no-history",
+      "why": "With no history and no options the default is ten units.",
+      "history": [],
+      "options": {},
+      "want": { "units": 10, "sampleCount": 0, "source": "fallback", "mode": "quantile" }
+    },
+    {
+      "name": "cold-start-default-floor",
+      "why": "Below the minimum sample count the default is a floor.",
+      "history": [2, 3],
+      "options": { "defaultUnits": 10 },
+      "want": { "units": 10, "sampleCount": 2, "source": "cold_start", "mode": "quantile" }
+    },
+    {
+      "name": "cold-start-expensive",
+      "why": "A cold start notices an expensive agent at once.",
+      "history": [20],
+      "options": {},
+      "want": { "units": 20, "sampleCount": 1, "source": "cold_start", "mode": "quantile" }
+    },
+    {
+      "name": "quantile-tail",
+      "why": "The nearest-rank quantile reserves for the expensive tail.",
+      "history": [10, 10, 10, 10, 20],
+      "options": {},
+      "want": { "units": 20, "sampleCount": 5, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "default-quantile",
+      "why": "The default is the nearest-rank 0.9 quantile.",
+      "history": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "options": {},
+      "want": { "units": 9, "sampleCount": 10, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "mean",
+      "why": "The mean is an explicit alternative.",
+      "history": [10, 10, 10, 10, 20],
+      "options": { "mode": "mean" },
+      "want": { "units": 12, "sampleCount": 5, "source": "history", "mode": "mean" }
+    },
+    {
+      "name": "mean-exact",
+      "why": "The mean of repeated integers is exact.",
+      "history": [10, 10, 10, 10, 10, 10],
+      "options": { "mode": "mean" },
+      "want": { "units": 10, "sampleCount": 6, "source": "history", "mode": "mean" }
+    },
+    {
+      "name": "mean-rounds-up",
+      "why": "A fractional mean rounds up to whole units.",
+      "history": [1, 1, 1, 1, 2],
+      "options": { "mode": "mean" },
+      "want": { "units": 2, "sampleCount": 5, "source": "history", "mode": "mean" }
+    },
+    {
+      "name": "mean-large-costs",
+      "why": "The mean is computed exactly for costs whose sum exceeds 2^53.",
+      "history": [9007199254740991, 9007199254740991, 1, 1, 1],
+      "options": { "mode": "mean" },
+      "want": { "units": 3602879701896397, "sampleCount": 5, "source": "history", "mode": "mean" }
+    },
+    {
+      "name": "adapts-downward",
+      "why": "Enough cheap samples bring the estimate below the default.",
+      "history": [2, 2, 2, 2, 2],
+      "options": { "defaultUnits": 10 },
+      "want": { "units": 2, "sampleCount": 5, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "recent-history-only",
+      "why": "Only the most recent maxSamples costs count.",
+      "history": [100, 100, 5, 5, 5, 5, 5],
+      "options": { "maxSamples": 5 },
+      "want": { "units": 5, "sampleCount": 5, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "default-sample-cap",
+      "why": "By default only the last 50 costs count.",
+      "history": [
+        1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7,
+        1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4
+      ],
+      "options": {},
+      "want": { "units": 7, "sampleCount": 50, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "quantile-zero",
+      "why": "Quantile zero selects the observed minimum.",
+      "history": [1, 2, 3, 4, 5],
+      "options": { "quantile": 0 },
+      "want": { "units": 1, "sampleCount": 5, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "quantile-one",
+      "why": "Quantile one selects the observed maximum.",
+      "history": [1, 2, 3, 4, 5],
+      "options": { "quantile": 1 },
+      "want": { "units": 5, "sampleCount": 5, "source": "history", "mode": "quantile" }
+    },
+    {
+      "name": "minimum-samples",
+      "why": "A larger minimum sample count keeps a cold start longer.",
+      "history": [1, 1, 1, 1, 1],
+      "options": { "minimumSamples": 6, "defaultUnits": 3 },
+      "want": { "units": 3, "sampleCount": 5, "source": "cold_start", "mode": "quantile" }
+    },
+    {
+      "name": "reject-negative-cost",
+      "why": "Negative costs are rejected.",
+      "history": [-1],
+      "options": {},
+      "want": { "error": "completed cost must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-zero-cost",
+      "why": "Zero-cost completed agents are rejected.",
+      "history": [0],
+      "options": {},
+      "want": { "error": "completed cost must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-quantile-above-one",
+      "why": "A quantile above one is rejected.",
+      "history": [10],
+      "options": { "quantile": 1.1 },
+      "want": { "error": "quantile must be in [0, 1]" }
+    },
+    {
+      "name": "reject-negative-quantile",
+      "why": "A negative quantile is rejected.",
+      "history": [10],
+      "options": { "quantile": -0.1 },
+      "want": { "error": "quantile must be in [0, 1]" }
+    },
+    {
+      "name": "reject-unknown-mode",
+      "why": "Only the quantile and mean estimators exist.",
+      "history": [],
+      "options": { "mode": "random" },
+      "want": { "error": "unknown cost estimator" }
+    },
+    {
+      "name": "reject-negative-default",
+      "why": "The default must be at least one unit.",
+      "history": [],
+      "options": { "defaultUnits": -1 },
+      "want": { "error": "defaultUnits must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-negative-minimum",
+      "why": "The minimum sample count must be at least one.",
+      "history": [],
+      "options": { "minimumSamples": -1 },
+      "want": { "error": "minimumSamples must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-short-cap",
+      "why": "The sample cap cannot be below the minimum sample count.",
+      "history": [],
+      "options": { "maxSamples": 1, "minimumSamples": 5 },
+      "want": { "error": "maxSamples must be a safe integer >= 5" }
+    },
+    {
+      "name": "reject-huge-cap",
+      "why": "The sample cap is at most 10000.",
+      "history": [],
+      "options": { "maxSamples": 10001 },
+      "want": { "error": "maxSamples cannot exceed 10000" }
+    }
+  ]
+}
