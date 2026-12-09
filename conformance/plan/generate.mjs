@@ -562,7 +562,6 @@ function costCases() {
   ].map(([name, why, history, options]) => ({ name, why, history, options }));
 }
 
-
 const files = {
   "planner.json": { kind: "planner", windows: true, cases: plannerCases },
   "planner-seeded.json": { kind: "planner", windows: true, cases: () => seededCases(40, 73) },
