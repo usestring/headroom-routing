@@ -45,9 +45,9 @@ type Hourly struct {
 	Units []float64
 }
 
-// Admission is a cap check's answer.
-type Admission struct {
-	Admit bool
+// CheckResult is Check's answer.
+type CheckResult struct {
+	Allowed bool
 	// Window names the cap that refused; RetryAfter is when use falls back
 	// under it with no further draw. Callers clamp it to their own bounds.
 	Window     string

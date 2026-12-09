@@ -159,7 +159,7 @@ func Evaluate(p Policy, in Input, now time.Time) Verdict {
 	if in.Starved && v.Hold == HoldReserve && !exhausted(steer, now) {
 		c := p.Buffer.class(in.Class)
 		ceiling := math.Max(1-p.bufferFloor(c, in), 1-lv.Reserve)
-		if u < ceiling && in.Buffer.Admit(c, p.Buffer, now) {
+		if u < ceiling && in.Buffer.Allow(c, p.Buffer, now) {
 			v.Hold, v.Borrow = HoldNone, BorrowBuffer
 			v.LongCeiling, v.LongTarget = ceiling, ceiling
 		}

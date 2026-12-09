@@ -13,37 +13,37 @@ func TestBufferState(t *testing.T) {
 	svc := BufferClass{Name: "service", Floor: 0.4, Requests: 5, Tokens: 1000}
 	none := BufferClass{Name: "priority", Floor: 0.35, Requests: 0, Tokens: 1000}
 	var nilState *BufferState
-	if !nilState.Admit(def, buf, t0) || nilState.Admit(none, buf, t0) || nilState.Active(buf, t0) {
+	if !nilState.Allow(def, buf, t0) || nilState.Allow(none, buf, t0) || nilState.Active(buf, t0) {
 		t.Fatal("an account that never borrowed")
 	}
 	var b BufferState
 	now := t0
-	if b.Admit(none, buf, now) {
+	if b.Allow(none, buf, now) {
 		t.Fatal("a class with no requests allows none")
 	}
 	for range 2 {
-		if !b.Admit(def, buf, now) {
+		if !b.Allow(def, buf, now) {
 			t.Fatal("under the default cap")
 		}
 		b.Serve(def.Name, buf, now)
 	}
-	if b.Admit(def, buf, now) || !b.Admit(svc, buf, now) || !b.Active(buf, now) {
+	if b.Allow(def, buf, now) || !b.Allow(svc, buf, now) || !b.Active(buf, now) {
 		t.Fatal("caps are per class")
 	}
 	b.Serve(svc.Name, buf, now)
 	b.AddTokens(svc.Name, 1000)
 	b.AddTokens("unserved", 1000)
-	if b.Admit(svc, buf, now) || b.Tokens["unserved"] != 0 {
+	if b.Allow(svc, buf, now) || b.Tokens["unserved"] != 0 {
 		t.Fatal("token cap, counted only for a class that served")
 	}
 	now = now.Add(buf.Expiry)
-	if b.Active(buf, now) || b.Admit(svc, buf, now) {
+	if b.Active(buf, now) || b.Allow(svc, buf, now) {
 		t.Fatal("expired: rests")
 	}
 	if !b.RestUntil.Equal(now.Add(buf.Rest)) {
 		t.Fatalf("the rest runs from when the expiry was seen: %v", b.RestUntil)
 	}
-	if now = now.Add(buf.Rest); !b.Admit(def, buf, now) {
+	if now = now.Add(buf.Rest); !b.Allow(def, buf, now) {
 		t.Fatal("after the rest a new activation may start")
 	}
 	b.Serve(def.Name, buf, now)
@@ -51,7 +51,7 @@ func TestBufferState(t *testing.T) {
 		t.Fatalf("a fresh activation's caps: %+v", b)
 	}
 	b.End()
-	if b.Active(buf, now) || !b.Admit(def, buf, now.Add(time.Minute)) {
+	if b.Active(buf, now) || !b.Allow(def, buf, now.Add(time.Minute)) {
 		t.Fatal("ended by normal capacity: no rest")
 	}
 }

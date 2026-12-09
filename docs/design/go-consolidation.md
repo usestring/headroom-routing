@@ -187,7 +187,7 @@ func (o *OwnerPace) Spend(units float64)
 func (o *OwnerPace) Unknown()
 func (o *OwnerPace) Read(at time.Time, u float64, reset time.Time, kappa float64, s Slowdown)
 func (o *OwnerPace) Rate(s Slowdown, now time.Time) float64
-func (b *BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func (b *BufferState) Allow(c BufferClass, buf Buffer, now time.Time) bool
 func (b *BufferState) Serve(class string, buf Buffer, now time.Time)
 func (b *BufferState) AddTokens(class string, n int64)
 func (b *BufferState) End()
@@ -243,7 +243,7 @@ func FitWindowValue(blocks []CostBlock, prior []float64, draws int, seed uint64)
 func AccountWindows(spend, perWindow []float64) float64
 func Used(h Hourly, span time.Duration, now time.Time) float64
 func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool
-func Admit(c Caps, h Hourly, now time.Time, newSession bool) Admission
+func Check(c Caps, h Hourly, now time.Time, newSession bool) CheckResult
 func (p Policy) For(names ...string) Caps
 func (p Policy) ForLabel(label string, labelOf func(name string) string) Caps
 func ExpiringSpare(lots []Lot, rate float64, s Spare) (spare, binding float64)
@@ -251,7 +251,7 @@ func WaterFill(spare float64, drawn []float64) (level float64)
 func Refresh(prev Release, lots []Lot, rate float64, drawn []float64, s Spare) Release
 ```
 
-`Admit` takes the consumer's hourly use and `now`, since the time until use falls back under a
+`Check` takes the consumer's hourly use and `now`, since the time until use falls back under a
 cap depends on where `now` sits in its hour. A `Policy` holds the default caps and per-consumer
 overrides by name; `ForLabel` finds an override written by name for a consumer known only by a
 label made from it. The module ships no caps.
@@ -420,7 +420,7 @@ old and the new code on the same recorded inputs before the old code is deleted:
 2. `internal/org/routing` keeps the runtime, topology, configuration, metrics and replica sharing. It
    builds `place.Candidate` values from its readings and calls `place.Placer.Route`. It calls
    `reserve.Evaluate` for holds and borrow states.
-3. `internal/org/keyusage` keeps counting and reporting, and calls `budget.Admit` and
+3. `internal/org/keyusage` keeps counting and reporting, and calls `budget.Check` and
    `budget.Refresh`.
 4. `internal/quotapoll` keeps its readers and HTTP, and calls `poll.Schedule.Next`.
 

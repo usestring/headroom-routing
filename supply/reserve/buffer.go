@@ -7,7 +7,7 @@ import "time"
 // caller's normal capacity returns (End), which starts none. Each class may
 // use Requests requests and Tokens tokens of one activation.
 //
-// An expired activation ends when the state is next settled: by Admit, Serve
+// An expired activation ends when the state is next settled: by Allow, Serve
 // or Active. Its rest runs from then, so the caller settles the state it
 // stores, through those methods, rather than copying it.
 
@@ -18,10 +18,10 @@ func (b *BufferState) settle(buf Buffer, now time.Time) {
 	}
 }
 
-// Admit reports whether the account may serve one more buffer request for
+// Allow reports whether the account may serve one more buffer request for
 // class c, settling the state first. A nil state is an account that never
 // borrowed.
-func (b *BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool {
+func (b *BufferState) Allow(c BufferClass, buf Buffer, now time.Time) bool {
 	if c.Requests <= 0 || c.Tokens <= 0 {
 		return false
 	}

@@ -139,37 +139,37 @@ func TestAdmit(t *testing.T) {
 		c          Caps
 		h          Hourly
 		newSession bool
-		want       Admission
+		want       CheckResult
 	}{
-		{"a running session under the cap", caps(0.65, 1.5), near, false, Admission{Admit: true}},
+		{"a running session under the cap", caps(0.65, 1.5), near, false, CheckResult{Allowed: true}},
 		// 0.6 all in this hour falls under 0.585 only as the hour leaves the
 		// window, 5h from its start (4h40m from :20), spread evenly over it:
 		// a fortieth of the hour, 1m30s, later, and a second.
-		{"a new session past its share of the cap", caps(0.65, 1.5), near, true, Admission{Window: "5h", RetryAfter: 4*time.Hour + 41*time.Minute + 31*time.Second}},
-		{"no new-session share", Caps{Windows: caps(0.65, 1.5).Windows}, near, true, Admission{Admit: true}},
-		{"a share of one", Caps{Windows: caps(0.65, 1.5).Windows, NewSessionShare: 1}, near, true, Admission{Admit: true}},
-		{"unlimited", Caps{Windows: caps(0.65, 1.5).Windows, Unlimited: true}, byAge(5), true, Admission{Admit: true}},
-		{"higher caps", caps(2, 3), near, true, Admission{Admit: true}},
-		{"past the whole cap, even running", caps(0.65, 1.5), byAge(0.7), false, Admission{Window: "5h", RetryAfter: 4*time.Hour + 44*time.Minute + 18*time.Second}},
-		{"a fresh consumer", caps(0.65, 1.5), Hourly{}, true, Admission{Admit: true}},
-		{"a zero cap refuses", caps(0, 1.5), Hourly{}, false, Admission{Window: "5h", RetryAfter: 6 * time.Hour}},
+		{"a new session past its share of the cap", caps(0.65, 1.5), near, true, CheckResult{Window: "5h", RetryAfter: 4*time.Hour + 41*time.Minute + 31*time.Second}},
+		{"no new-session share", Caps{Windows: caps(0.65, 1.5).Windows}, near, true, CheckResult{Allowed: true}},
+		{"a share of one", Caps{Windows: caps(0.65, 1.5).Windows, NewSessionShare: 1}, near, true, CheckResult{Allowed: true}},
+		{"unlimited", Caps{Windows: caps(0.65, 1.5).Windows, Unlimited: true}, byAge(5), true, CheckResult{Allowed: true}},
+		{"higher caps", caps(2, 3), near, true, CheckResult{Allowed: true}},
+		{"past the whole cap, even running", caps(0.65, 1.5), byAge(0.7), false, CheckResult{Window: "5h", RetryAfter: 4*time.Hour + 44*time.Minute + 18*time.Second}},
+		{"a fresh consumer", caps(0.65, 1.5), Hourly{}, true, CheckResult{Allowed: true}},
+		{"a zero cap refuses", caps(0, 1.5), Hourly{}, false, CheckResult{Window: "5h", RetryAfter: 6 * time.Hour}},
 	} {
-		if got := Admit(tc.c, tc.h, now, tc.newSession); got != tc.want {
+		if got := Check(tc.c, tc.h, now, tc.newSession); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
 	// 1.4 ten hours ago and 0.2 now is past 1.5 in 24h but not 0.65 in 5h.
 	ages := make([]float64, 11)
 	ages[0], ages[10] = 0.2, 1.4
-	if got := Admit(caps(0.65, 1.5), byAge(ages...), now, false); got.Admit || got.Window != "24h" {
+	if got := Check(caps(0.65, 1.5), byAge(ages...), now, false); got.Allowed || got.Window != "24h" {
 		t.Fatalf("24h cap: %+v", got)
 	}
 	// Past both caps, the refusal names the one that frees last.
-	if got := Admit(caps(0.65, 1.5), byAge(ages...), now, false); got.RetryAfter <= 4*time.Hour {
+	if got := Check(caps(0.65, 1.5), byAge(ages...), now, false); got.RetryAfter <= 4*time.Hour {
 		t.Fatalf("24h cap frees in %v", got.RetryAfter)
 	}
 	both := byAge(2)
-	if got := Admit(caps(0.65, 1.5), both, now, false); got.Window != "24h" || got.RetryAfter != 23*time.Hour+55*time.Minute+time.Second {
+	if got := Check(caps(0.65, 1.5), both, now, false); got.Window != "24h" || got.RetryAfter != 23*time.Hour+55*time.Minute+time.Second {
 		t.Fatalf("both caps: %+v, want the 24h cap, which frees last", got)
 	}
 }

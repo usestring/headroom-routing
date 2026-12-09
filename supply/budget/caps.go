@@ -55,15 +55,15 @@ func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool {
 		t.BelowBurstHeadroom > 0 && burstHeadroom < t.BelowBurstHeadroom
 }
 
-// Admit checks a request against c with the consumer's hourly use h. It is
+// Check checks a request against c with the consumer's hourly use h. It is
 // refused once use over a cap's span reaches its limit or, for a request that
 // starts a session, NewSessionShare of it, so work already running finishes
 // before new work starts. With several caps at their limit the refusal names
-// the one that frees last. An Unlimited consumer is always admitted. Call it
+// the one that frees last. An Unlimited consumer is always allowed. Call it
 // only while Enforcing.
-func Admit(c Caps, h Hourly, now time.Time, newSession bool) Admission {
+func Check(c Caps, h Hourly, now time.Time, newSession bool) CheckResult {
 	if c.Unlimited {
-		return Admission{Admit: true}
+		return CheckResult{Allowed: true}
 	}
 	if a, over := overCaps(c.Windows, h, now, 1); over {
 		return a
@@ -73,13 +73,13 @@ func Admit(c Caps, h Hourly, now time.Time, newSession bool) Admission {
 			return a
 		}
 	}
-	return Admission{Admit: true}
+	return CheckResult{Allowed: true}
 }
 
 // overCaps is the refusal of use h at share of each cap: the cap that frees
 // last among those reached.
-func overCaps(caps []Cap, h Hourly, now time.Time, share float64) (Admission, bool) {
-	var worst Admission
+func overCaps(caps []Cap, h Hourly, now time.Time, share float64) (CheckResult, bool) {
+	var worst CheckResult
 	over := false
 	for _, c := range caps {
 		limit := c.Limit * share
@@ -87,7 +87,7 @@ func overCaps(caps []Cap, h Hourly, now time.Time, share float64) (Admission, bo
 			continue
 		}
 		if wait := freeIn(h, c.Span, now, limit); !over || wait > worst.RetryAfter {
-			worst, over = Admission{Window: c.Name, RetryAfter: wait}, true
+			worst, over = CheckResult{Window: c.Name, RetryAfter: wait}, true
 		}
 	}
 	return worst, over
