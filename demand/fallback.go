@@ -42,7 +42,7 @@ func OrderStages(stages []Stage, units float64) []Stage {
 		}
 		return math.Inf(1)
 	}
-	free := func(s Stage) bool { return s.Lapsing || !(s.UnitPrice > 0) && !math.IsNaN(s.UnitPrice) }
+	free := func(s Stage) bool { return s.Lapsing || (!(s.UnitPrice > 0) && !math.IsNaN(s.UnitPrice)) }
 	out := slices.Clone(stages)
 	slices.SortStableFunc(out, func(a, b Stage) int {
 		fa, fb := free(a), free(b)

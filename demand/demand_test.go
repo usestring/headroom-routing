@@ -183,6 +183,10 @@ func TestAdmit(t *testing.T) {
 		{"a bench that has passed", policy, Destination{Kind: Key, BenchedUntil: t0}, Admission{Admit: true}},
 		{"an account at its limit, until the last refusing reset", policy, Destination{Kind: Account, Standing: refused}, Admission{Reason: ReasonNoCapacity, RetryAt: t0.Add(3 * day)}},
 		{"an unread account", policy, Destination{Kind: Account, Standing: quota.Standing{Reason: quota.ReasonUnread}}, Admission{Reason: ReasonNoCapacity}},
+		{"an account serving on overage", policy, Destination{Kind: Account, Overage: quota.OverageInUse, Standing: refused}, Admission{Admit: true}},
+		{"a spent prepaid key, until its refresh", policy, Destination{Kind: Key, Standing: quota.Standing{Reason: quota.ReasonLimit, Windows: []quota.WindowStanding{
+			{Window: quota.Window{Name: "credit", Kind: quota.Credit, Used: 1, ResetsAt: t0.Add(4 * day)}, Reason: quota.ReasonLimit},
+		}}}, Admission{Reason: ReasonNoCapacity, RetryAt: t0.Add(4 * day)}},
 		{"protected capacity", policy, Destination{Kind: Account, Standing: quota.Standing{Reason: quota.ReasonReservedCapacity}}, Admission{Reason: ReasonReserve}},
 		{"a pool with room", policy, Destination{Kind: Pool, Report: report(nil)}, Admission{Admit: true}},
 		{"a pool with nothing published", policy, Destination{Kind: Pool}, Admission{Admit: true}},

@@ -12,8 +12,9 @@ import (
 // it is known, the time the hold lifts; RetryAt is zero for a hold that lifts
 // only on a fresh reading or report.
 //
-// A destination is held while it is benched; an Account while its Standing
-// is unusable, until the refusing window that returns last resets; and a
+// A destination is held while it is benched; an Account or a prepaid Key
+// while its Standing is unusable, until the refusing window that returns
+// last resets, unless the Account still serves on overage; and a
 // Pool while the consumer is refused or near its cap (NewSessionShare of any
 // limit), while the supplier's p90 run-out is closer than MinRunout, or
 // while any burst window has less headroom per account than
@@ -25,12 +26,10 @@ func Admit(p AdmitPolicy, d Destination, now time.Time) Admission {
 	if d.BenchedUntil.After(now) {
 		return hold(ReasonBenched, d.BenchedUntil)
 	}
-	switch d.Kind {
-	case Account:
-		if !d.Standing.Usable {
-			return hold(standingReason(d.Standing), refusedUntil(d.Standing, now))
-		}
-	case Pool:
+	if unusable(d) {
+		return hold(standingReason(d.Standing), refusedUntil(d.Standing, now))
+	}
+	if d.Kind == Pool {
 		if a, held := admitPool(p, d, now); held {
 			return a
 		}

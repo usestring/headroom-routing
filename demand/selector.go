@@ -35,9 +35,10 @@ func NewSelector(w Weights) *Selector {
 // rest fall in three tiers, tried in order: free destinations with room;
 // free ones at or past MaxUtilization in any window, or working inside their
 // reserve; and paid ones. A prepaid Key, one whose Standing carries a
-// quota.Credit window, is free: its credit lapses unspent at the refresh,
-// so it ranks with the Accounts by its standing. Any other Key is paid. Within a tier
-// it is smooth weighted round-robin: every candidate accrues its weight, the
+// quota.Credit window, is free: its credit lapses unspent at the refresh, so
+// it ranks with the Accounts by its standing. Any other Key is paid.
+//
+// Within a tier it is smooth weighted round-robin: every candidate accrues its weight, the
 // highest running total wins and pays back the tier's total weight, so a
 // destination with twice the weight wins twice as often without taking two
 // turns in a row from a comparable sibling. Concurrent launches read the same
@@ -48,8 +49,8 @@ func NewSelector(w Weights) *Selector {
 // A destination's weight is the room it has left, so the field drains toward
 // its limits together rather than one at a time:
 //
-//   - an Account or a prepaid Key weighs one less its fullest live window's share used, plus
-//     paceGain times how far its fullest budget window sits under the linear
+//   - an Account or a prepaid Key weighs one less its fullest live window's
+//     share used, plus paceGain times how far its fullest budget window sits under the linear
 //     plan for its Length (negative when over plan), times a burst factor
 //     that is 1 up to BurstKnee on its fullest burst window and falls
 //     quadratically to 0 at the cap; one with nothing read weighs 1;
@@ -127,8 +128,7 @@ func (s *Selector) blocked(d Destination, now time.Time) (Reason, time.Time, boo
 	switch {
 	case d.BenchedUntil.After(now):
 		return ReasonBenched, d.BenchedUntil, true
-	case d.Kind == Account && !d.Standing.Usable && !onOverage(d),
-		d.Kind == Key && prepaid(d) && !d.Standing.Usable:
+	case unusable(d):
 		return standingReason(d.Standing), refusedUntil(d.Standing, now), true
 	case d.Kind == Pool && d.Budget != nil && !d.Budget.Unlimited && d.Budget.RetryAt.After(now):
 		return ReasonBudget, d.Budget.RetryAt, true
@@ -177,6 +177,18 @@ func (s *Selector) weight(d Destination, now time.Time) float64 {
 		w *= d.Bias
 	}
 	return max(w, minWeight)
+}
+
+// unusable reports whether d's own Standing refuses new work: an unusable
+// Account that does not serve on overage, or an unusable prepaid Key.
+func unusable(d Destination) bool {
+	switch d.Kind {
+	case Account:
+		return !d.Standing.Usable && !onOverage(d)
+	case Key:
+		return prepaid(d) && !d.Standing.Usable
+	}
+	return false
 }
 
 // prepaid reports whether a Key's standing carries a credit allowance.
