@@ -154,7 +154,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer, now time.
 	if !o.selectBest {
 		return exitOK, writeJSON(stdout, rep, true)
 	}
-	ranked := order(rep.Accounts, o.providers, o.preferred, o.deprioritize)
+	ranked := order(rep.Accounts, o.providers, o.preferred, o.deprioritize, now)
 	if len(ranked) == 0 {
 		io.WriteString(stderr, "no account has usable headroom\n")
 		return exitNoCapacity, nil

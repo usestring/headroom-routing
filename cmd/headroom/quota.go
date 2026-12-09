@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,9 +86,8 @@ type standing struct {
 	ResetsAt        time.Time        `json:"resetsAt,omitzero"`
 	Urgency         float64          `json:"urgency"`
 	Windows         []windowStanding `json:"windows"`
-	// score orders the account for --select: its Urgency, or inside its
-	// reserve its reserveScore.
-	score float64
+	// st is the assessment --select ranks with demand.Rank.
+	st quota.Standing
 }
 
 type windowStanding struct {
@@ -212,11 +210,7 @@ func assess(in input, only []string, p quota.Policy, now time.Time) (report, err
 		out := standing{ID: a.ID, Provider: a.Provider, Scope: a.Scope, Usable: st.Usable, Reason: st.Reason,
 			InReserve: st.InReserve, MarginPercent: percent(st.Margin), MarginWindow: st.MarginWindow,
 			ExpiringPercent: percent(st.Expiring), ExpiringWindow: st.ExpiringWindow, ResetsAt: st.ResetsAt,
-			Urgency: demand.Urgency(st, now), Windows: make([]windowStanding, len(a.Windows))}
-		out.score = out.Urgency
-		if st.InReserve {
-			out.score = reserveScore(st, a.ExpiresAt, now)
-		}
+			Urgency: demand.Urgency(st, now), Windows: make([]windowStanding, len(a.Windows)), st: st}
 		for i, w := range a.Windows {
 			out.Windows[i] = windowStanding{window: w, Reason: quota.ReasonUnread}
 		}
@@ -248,58 +242,37 @@ func percent(share float64) *float64 {
 	return &v
 }
 
-// reserveScore orders accounts that a non-strict Policy lets work inside
-// their reserve. Their headroom is negative, and dividing it by the squared
-// hours to reset, as Urgency does, would put the account whose quota is lost
-// soonest last. They rank instead on the allowance left before the limit,
-// per squared hour until it is lost, the least over their Budget and Credit
-// windows; 0 with none.
-func reserveScore(st quota.Standing, expires, now time.Time) float64 {
-	score := math.Inf(1)
-	for _, ws := range st.Windows {
-		if (ws.Kind != quota.Budget && ws.Kind != quota.Credit) || math.IsNaN(ws.Headroom) {
+// order returns the usable accounts, limited to providers when any are
+// given, in the order --select takes them: demand.Rank's order, with
+// deprioritized providers ranked after all others and the preferred
+// provider breaking ties before the account id does.
+func order(accounts []standing, providers []string, preferred string, deprioritize []string, now time.Time) []standing {
+	byKey := map[string]standing{}
+	var first, last []quota.Standing
+	for _, a := range accounts {
+		if len(providers) > 0 && !slices.Contains(providers, a.Provider) {
 			continue
 		}
-		lost := ws.ResetsAt
-		if lost.IsZero() {
-			lost = now.Add(ws.Length)
+		// Rank breaks ties by account id, so a key that leads with the
+		// preference breaks them toward the preferred provider first.
+		key := "1" + a.ID
+		if preferred != "" && a.Provider == preferred {
+			key = "0" + a.ID
 		}
-		if !expires.IsZero() && expires.Before(lost) {
-			lost = expires
+		byKey[key] = a
+		st := a.st
+		st.Account = key
+		if slices.Contains(deprioritize, a.Provider) {
+			last = append(last, st)
+		} else {
+			first = append(first, st)
 		}
-		hours := max(lost.Sub(now), demand.MinHorizon).Hours()
-		score = min(score, max(0, 1-ws.Used)/(hours*hours))
 	}
-	if math.IsInf(score, 1) {
-		return 0
+	var out []standing
+	for _, key := range slices.Concat(demand.Rank(first, now), demand.Rank(last, now)) {
+		out = append(out, byKey[key])
 	}
-	return score
-}
-
-// order returns the usable accounts, limited to providers when any are
-// given, in the order --select takes them: deprioritized providers last,
-// then accounts outside their reserve before those inside it, then by
-// urgency as demand.Rank orders them (reserveScore inside the reserve),
-// with preferred breaking ties before the account id does.
-func order(accounts []standing, providers []string, preferred string, deprioritize []string) []standing {
-	usable := slices.DeleteFunc(slices.Clone(accounts), func(s standing) bool {
-		return !s.Usable || len(providers) > 0 && !slices.Contains(providers, s.Provider)
-	})
-	rank := func(b bool) int {
-		if b {
-			return 1
-		}
-		return 0
-	}
-	slices.SortFunc(usable, func(a, b standing) int {
-		return cmp.Or(
-			cmp.Compare(rank(slices.Contains(deprioritize, a.Provider)), rank(slices.Contains(deprioritize, b.Provider))),
-			cmp.Compare(rank(a.InReserve), rank(b.InReserve)),
-			cmp.Compare(b.score, a.score),
-			cmp.Compare(rank(b.Provider == preferred && preferred != ""), rank(a.Provider == preferred && preferred != "")),
-			cmp.Compare(a.ID, b.ID))
-	})
-	return usable
+	return out
 }
 
 func writeJSON(w io.Writer, v any, indent bool) error {

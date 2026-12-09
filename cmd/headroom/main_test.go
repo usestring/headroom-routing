@@ -160,10 +160,10 @@ func TestSelectOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(order(rep.Accounts, nil, "", []string{"r"})); !slices.Equal(got, []string{"soon", "later", "low", "fallback"}) {
+	if got := ids(order(rep.Accounts, nil, "", []string{"r"}, now)); !slices.Equal(got, []string{"soon", "later", "low", "fallback"}) {
 		t.Fatalf("order %v", got)
 	}
-	if got := ids(order(rep.Accounts, nil, "", nil)); got[0] != "fallback" {
+	if got := ids(order(rep.Accounts, nil, "", nil, now)); got[0] != "fallback" {
 		t.Fatalf("without deprioritizing, the account about to lose the most comes first; got %v", got)
 	}
 
@@ -174,7 +174,7 @@ func TestSelectOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(order(rep.Accounts, nil, "", nil)); !slices.Equal(got, []string{"low", "low-later"}) {
+	if got := ids(order(rep.Accounts, nil, "", nil, now)); !slices.Equal(got, []string{"low", "low-later"}) {
 		t.Fatalf("reserve tier order %v; want the sooner reset first", got)
 	}
 
@@ -186,7 +186,7 @@ func TestSelectOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := ids(order(rep.Accounts, nil, "q", nil)); !slices.Equal(got, []string{"b", "a"}) {
+	if got := ids(order(rep.Accounts, nil, "q", nil, now)); !slices.Equal(got, []string{"b", "a"}) {
 		t.Fatalf("preferred tie-break %v", got)
 	}
 }
@@ -278,7 +278,7 @@ func TestConformanceFixtures(t *testing.T) {
 					t.Errorf("%s reason %s; want %s", id, reason, want.Reason)
 				}
 			}
-			got := ids(order(rep.Accounts, nil, "", nil))
+			got := ids(order(rep.Accounts, nil, "", nil, c.Now))
 			if c.Want.Rank != nil && !slices.Equal(got, *c.Want.Rank) {
 				t.Errorf("order %v; want %v", got, *c.Want.Rank)
 			}
