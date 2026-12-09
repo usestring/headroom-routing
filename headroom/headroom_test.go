@@ -214,6 +214,12 @@ func TestAssessKeepsHeadroomsReadingRules(t *testing.T) {
 	if st := Assess(old, epoch); !st.Usable {
 		t.Fatalf("a reading a minute old = %+v", st)
 	}
+	// Its windows are judged as of the call: a whole week from now keeps the
+	// whole 15% reserve, which 85% used reaches.
+	old.Windows[SevenDay] = Window{Utilization: used(85), ResetsAt: epoch.Add(7 * 24 * time.Hour)}
+	if st := Assess(old, epoch); st.Usable || st.Reason != "reserve" {
+		t.Fatalf("a reading a minute old at the reserve = %+v", st)
+	}
 	// A used window without a reset has passed its reset.
 	passed := week(20, 20, 7*24*time.Hour)
 	passed.Windows[FiveHour] = Window{Utilization: used(20)}

@@ -46,12 +46,7 @@ type ResetRecommendation struct {
 func RecommendReset(now time.Time, provider string, usage map[string]Usage, offers []ResetOffer) *ResetRecommendation {
 	readings := make(map[string]quota.Reading, len(usage))
 	for account, u := range usage {
-		// A reading observed after the call is unread here, whatever skew
-		// the policy allows.
-		r := quota.Reading{}
-		if !u.ObservedAt.After(now) {
-			r = reading(u, u.ObservedAt, now)
-		}
+		r := reading(u, u.ObservedAt, now)
 		r.Account = account
 		readings[account] = r
 	}

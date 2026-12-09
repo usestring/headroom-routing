@@ -165,7 +165,9 @@ func AssessWithOptions(u Usage, now time.Time, options Options) Standing {
 	if observed.IsZero() {
 		observed = now
 	}
-	st := quota.Assess(reading(u, observed, now), now, policy(options))
+	// headroom judges a reading's freshness as a whole, below, and its
+	// windows as of the call, so a reset counts at most one period from now.
+	st := quota.Assess(reading(u, now, now), now, policy(options))
 	switch {
 	case st.Reason == quota.ReasonInvalidOptions:
 		return Standing{Reason: string(st.Reason)}
@@ -224,10 +226,8 @@ func AssessWithOptions(u Usage, now time.Time, options Options) Standing {
 // window and every other window a weekly budget. Windows are sorted by name,
 // the order headroom has always judged them in.
 //
-// Two rules headroom has always applied survive the conversion: a used window
-// with no reset has passed its reset, so it is stale until read again, and a
-// reset more than a period after the call counts as one period away rather
-// than refusing the reading.
+// A used window with no reset has passed its reset, as headroom has always
+// read it, so it is stale until read again.
 func reading(u Usage, observed, now time.Time) quota.Reading {
 	r := quota.Reading{ExpiresAt: u.ExpiresAt, Windows: make([]quota.Window, 0, len(u.Windows))}
 	for _, name := range slices.Sorted(maps.Keys(u.Windows)) {
@@ -240,11 +240,8 @@ func reading(u Usage, observed, now time.Time) quota.Reading {
 		if w.Utilization != nil {
 			qw.Used = *w.Utilization / 100
 		}
-		switch {
-		case qw.ResetsAt.IsZero() && qw.Used != 0:
+		if qw.ResetsAt.IsZero() && qw.Used != 0 {
 			qw.ResetsAt = now
-		case qw.ResetsAt.After(now.Add(qw.Length)):
-			qw.ResetsAt = now.Add(qw.Length)
 		}
 		r.Windows = append(r.Windows, qw)
 	}
@@ -253,13 +250,10 @@ func reading(u Usage, observed, now time.Time) quota.Reading {
 
 // policy is the quota policy headroom has always applied, with options'
 // protected capacity: the default taper, both windows required, and a reading
-// stale once it is older than ObservedFreshness. MaxSkew lets a reset clamped
-// to a period from the call lie that far from a reading up to
-// ObservedFreshness old; headroom refuses a reading observed after the call
-// itself, before quota sees it.
+// stale once it is older than ObservedFreshness or observed after the call.
 func policy(options Options) quota.Policy {
 	p := quota.DefaultPolicy()
-	p.Freshness = quota.Freshness{MaxAge: ObservedFreshness, MaxSkew: ObservedFreshness}
+	p.Freshness = quota.Freshness{MaxAge: ObservedFreshness}
 	p.Required = []string{FiveHour, SevenDay}
 	p.UseReserved = options.UseReservedCapacity
 	if len(options.ReservedCapacity) > 0 {
