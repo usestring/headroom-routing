@@ -18,7 +18,6 @@
 //
 // where D_tau(h) is the pool's demand over h hours at quantile tau. E is what
 // expires unused if demand is served soonest reset first. It is shared among
-// consumers at a cap by max-min water-filling.
-//
-// Status: types only. See docs/design/go-consolidation.md.
+// consumers at a cap by max-min water-filling. Refresh computes both, with
+// hysteresis on the release.
 package budget

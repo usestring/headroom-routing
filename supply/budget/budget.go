@@ -54,20 +54,25 @@ type CheckResult struct {
 	RetryAfter time.Duration
 }
 
-// Lot is quota that resets within the spare horizon.
+// Lot is one account's quota that resets within the spare horizon.
 type Lot struct {
 	Account string
-	// ResetsIn is the time to the account's long reset; Left its long window
-	// left under its ceiling; BurstServe what its burst windows can still
-	// serve before then. The lot holds min(Left, BurstServe).
-	ResetsIn   time.Duration
-	Left       float64
-	BurstServe float64
+	// ResetsIn is the time to the account's long reset.
+	ResetsIn time.Duration
+	// Room is what the account can still serve before then, in
+	// account-windows: its long window left under its ceiling, bounded by
+	// what its burst windows can serve by the reset. The caller leaves out an
+	// account that cannot lend it, and one whose reset time is estimated or
+	// whose reading is too old to trust near the reset.
+	Room float64
 }
 
 // Calibration maps a demand rate to demand at quantile tau over h hours:
 // Ratios[i][j] is realized over predicted demand at Quantiles[i] over
-// Hours[j]. Callers measure it on their own pool; the module ships none.
+// Hours[j], predicted as the rate times the hours. Quantiles and Hours are
+// ascending, and Ratios has a row per quantile and a column per horizon.
+// Callers measure it on their own pool; the module ships none. An empty
+// Calibration takes demand as the rate times the hours.
 type Calibration struct {
 	Quantiles []float64
 	Hours     []float64
@@ -76,25 +81,33 @@ type Calibration struct {
 
 // Spare tunes the expiring-spare release.
 type Spare struct {
+	// Horizon is how soon a lot must reset to count; 0 counts every lot.
 	Horizon time.Duration
-	Tau     float64
-	// Memory is the span the demand rate is measured over and RateFloor the
-	// least rate assumed, in account-windows per hour.
-	Memory    time.Duration
+	// Tau is the demand quantile the spare is net of. It is clamped to the
+	// calibrated quantiles.
+	Tau float64
+	// RateFloor is the least demand rate assumed, in account-windows per
+	// hour, so an idle hour does not release a whole lot.
 	RateFloor float64
 	// Open and Close are the spare, in account-windows, at which a release
-	// starts and ends.
+	// starts and ends: a release opens at Open and, once open, stays so down
+	// to Close, so noise in the demand rate does not flap it.
 	Open, Close float64
 	Calibration Calibration
 }
 
-// Release is the spare shared out at one refresh.
+// Release is the expiring spare at one refresh.
 type Release struct {
-	Spare float64
-	// Binding is the hours to the lot that set the spare.
-	Binding float64
-	// Level is the water level: each capped consumer may draw Level less
-	// what it has already drawn above its cap.
-	Level float64
+	// Expiring is the expiring spare before hysteresis, and Binding the time
+	// to the reset of the lot that sets it.
+	Expiring float64
+	Binding  time.Duration
+	// Open is whether the spare is released, and Spare is Expiring while
+	// it is, else 0.
 	Open  bool
+	Spare float64
+	// Level is the water level over the consumers at a cap: each may draw
+	// Level less what it has already drawn above its cap. Newcomer is the
+	// share of a consumer not yet at a cap, were it to reach one now.
+	Level, Newcomer float64
 }
