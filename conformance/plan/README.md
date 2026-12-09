@@ -105,7 +105,9 @@ an allocation, so the revision advances by one. `decision` is a planner selectio
 | `session{Capacity,Remaining,ResetAt,Buffer,Reserve}` | `Subscription.Burst.{Capacity,Remaining,ResetAt,Buffer,Reserve}`; `Length` from `windows.session` |
 | `weekly{Capacity,Remaining,ResetAt,Buffer,Reserve}` | `Subscription.Budget.*`; `Length` from `windows.weekly` |
 | `enabled: false` | `Disabled: true` |
-| `availableAt`, `expiresAt` | `AvailableAt`, `ExpiresAt` |
+| `availableAt` | `AvailableAt` |
+| `expiresAt` (absent: none) | `ExpiresAt` (nil: none) |
+| cost `quantile` (absent: 0.9) | `EstimateOptions.Quantile` (nil: 0.9) |
 | request `useReservedCapacity` | `Request.UseReserved`, `Allocation.UseReserved` |
 | request `allowedIds` | `AllowedIDs` |
 | allocation `forecast` | `Allocation.Forecast` |
@@ -120,7 +122,8 @@ an allocation, so the revision advances by one. `decision` is a planner selectio
 ### Absent fields
 
 An absent field takes the reference's default. A runner leaves it at Go's zero value, which
-`route/plan` takes to mean the same default.
+`route/plan` takes to mean the same default. `expiresAt` and the cost `quantile` are pointers in
+Go because 0 is a meaningful value for both.
 
 | Field | Default |
 | --- | --- |
@@ -139,9 +142,8 @@ An absent field takes the reference's default. A runner leaves it at Go's zero v
 
 Every input is one a typed port can express. The reference's rejections of fractional, infinite
 or non-numeric values and of non-boolean flags have no fixtures, because Go's types rule them
-out. Fixtures never set a field to 0 where Go's zero value means a default or none, such as
-`expiresAt`, `maxStates` or `beamWidth`. One case does need an explicit zero: `cost.json`'s
-`quantile-zero` sets `quantile: 0` to select the minimum.
+out. Fixtures never set `maxStates`, `beamWidth`, `horizon` or a cost option other than
+`quantile` to 0, because Go's zero value means the default there.
 
 ## What is fixed
 

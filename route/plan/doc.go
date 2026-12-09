@@ -23,6 +23,6 @@
 // windows session and weekly and fixes their lengths, so its fixtures carry
 // the lengths explicitly and the Go fixture runner maps the names.
 //
-// Status: types only. This is the Go port of the JavaScript reference in
-// src/; see docs/design/go-consolidation.md.
+// This is the Go port of the JavaScript reference in src/. It passes the
+// fixtures in conformance/plan; see docs/design/go-consolidation.md.
 package plan

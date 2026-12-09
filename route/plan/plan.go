@@ -27,8 +27,9 @@ type Subscription struct {
 	// AvailableAt is when an outage ends; Disabled removes the account.
 	AvailableAt Minute
 	Disabled    bool
-	// ExpiresAt is a fixed end after which no quota renews; 0 for none.
-	ExpiresAt Minute
+	// ExpiresAt is a fixed end after which no quota renews; nil for none.
+	// It is a pointer because minute 0 is a valid end.
+	ExpiresAt *Minute
 }
 
 // Request is one forecast or live request.
@@ -42,12 +43,14 @@ type Request struct {
 }
 
 // Score is a plan's cost, compared lexicographically in field order.
+// BurstExposure and AdmissionPressure are fractional sums, so CompareScores
+// treats differences within 1e-9 as ties.
 type Score struct {
 	BlockedRequests        int
 	ExpiredBudgetUnits     int
 	EarlyExpiryUnitMinutes int64
-	BurstExposure          int64
-	AdmissionPressure      int64
+	BurstExposure          float64
+	AdmissionPressure      float64
 }
 
 // Candidate is the best plan that starts on one subscription.
@@ -89,7 +92,9 @@ type Selection struct {
 	Optimal        bool
 }
 
-// Input is a planning problem.
+// Input is a planning problem. A zero Horizon ends at the latest, over
+// subscriptions, of each one's next budget reset or earlier expiry; zero
+// MaxStates, Planner and BeamWidth mean 50000, Exact and 32.
 type Input struct {
 	Subscriptions []Subscription
 	Requests      []Request
@@ -191,11 +196,13 @@ const (
 	Mean     EstimateMode = "mean"
 )
 
-// EstimateOptions tunes EstimateUnits. Zero fields take the defaults.
+// EstimateOptions tunes EstimateUnits. Zero fields take the defaults: 10
+// units, Quantile mode, the 0.9 quantile, 5 minimum and 50 maximum samples.
 type EstimateOptions struct {
-	DefaultUnits   int
-	Mode           EstimateMode
-	Quantile       float64
+	DefaultUnits int
+	Mode         EstimateMode
+	// Quantile is a pointer because 0, the observed minimum, is valid.
+	Quantile       *float64
 	MinimumSamples int
 	MaxSamples     int
 }
