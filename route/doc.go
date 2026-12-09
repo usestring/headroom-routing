@@ -20,5 +20,6 @@
 // forecast of upcoming jobs, which subscription each should take so the
 // fewest are blocked and the least quota expires unused.
 //
-// Status: types only. See docs/design/go-consolidation.md.
+// Rank and Urgency order accounts by the quota closest to being lost; the
+// conformance fixtures pin that order.
 package route

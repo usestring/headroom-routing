@@ -49,7 +49,8 @@ type Destination struct {
 	Bias float64
 }
 
-// Weights tunes the Selector.
+// Weights tunes the Selector. Zero fields take the defaults: a knee of 0.5,
+// a MaxUtilization of 0.85 and a MaxBench of one hour.
 type Weights struct {
 	// BurstKnee is the burst-window utilization past which weight falls
 	// quadratically to 0 at the cap.
@@ -64,7 +65,11 @@ type Weights struct {
 // Selector is smooth weighted round-robin over destinations. It carries its
 // running weights between calls, so the sequence is continuous; it is not
 // safe for concurrent use.
-type Selector struct{}
+type Selector struct {
+	w Weights
+	// current is each destination's running weight, by ID.
+	current map[string]float64
+}
 
 // Reason is why a launch went where it did, or did not go.
 type Reason string
