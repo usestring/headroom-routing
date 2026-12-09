@@ -167,10 +167,26 @@ caller's.
 func DefaultPolicy() Policy
 func (p Policy) Keep(l Levels, until time.Duration, ownerNeed float64) (long, short float64)
 func Evaluate(p Policy, in Input, now time.Time) Verdict
-func OwnerScale(s Slowdown, rate, longPerShort float64, roomLong, untilShort, roomShort float64) (need, scale float64)
-func OutsideUse(deltas, served []float64, kappa float64) float64
-func (b BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func OwnerScale(s Slowdown, rate, longPerShort, untilLong, roomLong, untilShort, roomShort float64) (need, scale float64)
+func OutsideUse(samples []Sample, from time.Time, kappa float64) float64
+func LongPerShort(long, short []float64) (rho float64, ok bool)
+func (b *BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func (b *BufferState) Serve(class string, buf Buffer, now time.Time)
+func (b *BufferState) AddTokens(class string, n int64)
+func (b *BufferState) End()
+func (b *BufferState) Active(buf Buffer, now time.Time) bool
 ```
+
+`Evaluate` takes what a caller's runtime resolves as inputs: the owner's lose-it need, the
+forecast-mode floor needs with their basis, the owner's pace, the long-per-short ratio, an estimate
+for a short window the reading leaves out, and the overage requests billed today against the
+account's daily allowance. `Input.Protected` and `Input.Unsteered` carry the group's protection
+and whether it routes without readings, because the overage guard applies to every account. The
+verdict adds `LongTarget` and `ShortTarget` beside the ceilings, since the owner slowdown moves
+only the targets. A buffer activation's rest starts when its expiry is first seen, so
+`BufferState` is updated in place by its methods and by `Evaluate` through `Input.Buffer`.
+`Policy.Keep` is the lending rule `forecast.Lend.Keep` also applies; `supply/forecast` imports
+nothing from the module, so N3 keeps its own copy of it.
 
 ### supply/forecast
 
