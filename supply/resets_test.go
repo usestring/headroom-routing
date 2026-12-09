@@ -1,6 +1,7 @@
 package supply
 
 import (
+	"cmp"
 	"encoding/json"
 	"math"
 	"os"
@@ -87,7 +88,7 @@ func TestResetRecommendations(t *testing.T) {
 				}
 				// Map order is random; Assess does not depend on order, but
 				// a stable order keeps failures reproducible.
-				slices.SortFunc(r.Windows, func(a, b quota.Window) int { return compare(a.Name, b.Name) })
+				slices.SortFunc(r.Windows, func(a, b quota.Window) int { return cmp.Compare(a.Name, b.Name) })
 				readings[account.ID] = r
 			}
 			var offers []ResetOffer
@@ -123,16 +124,6 @@ func TestResetRecommendations(t *testing.T) {
 			}
 		})
 	}
-}
-
-func compare(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 // recommends reports whether RecommendReset picks the single offer of a

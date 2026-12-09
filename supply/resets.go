@@ -16,10 +16,10 @@ const (
 	// ResetForExhaustion: every account the caller can route to is at a
 	// limit.
 	ResetForExhaustion ResetReason = "exhausted"
-	// ResetAddsCapacity: the offer expires before the account's budget
-	// window would refill, or it clears the window that is projected to bind
-	// first before that reset, so redeeming it adds capacity rather than
-	// replacing a refill that was coming anyway.
+	// ResetAddsCapacity: the offer expires before the account's spent
+	// windows would refill, or it clears the budget window that is projected
+	// to bind first before its reset, so redeeming it adds capacity rather
+	// than replacing a refill that was coming anyway.
 	ResetAddsCapacity ResetReason = "adds_capacity"
 )
 
