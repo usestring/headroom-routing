@@ -84,8 +84,10 @@ func RecommendReset(now time.Time, readings map[string]quota.Reading, offers []R
 		return nil
 	}
 	// refills holds each current account's latest reset of a window at its
-	// limit; zero when none is.
+	// limit; zero when none is. assessed holds its reading as Assess read
+	// it, so the projection sees the same resets.
 	refills := make(map[string]time.Time, len(readings))
+	assessed := make(map[string]quota.Reading, len(readings))
 	allExhausted := len(readings) > 0
 	for account, r := range readings {
 		st := quota.Assess(r, now, p)
@@ -94,12 +96,14 @@ func RecommendReset(now time.Time, readings map[string]quota.Reading, offers []R
 			continue
 		}
 		var refill time.Time
-		for _, w := range st.Windows {
+		r.Windows = make([]quota.Window, len(st.Windows))
+		for i, w := range st.Windows {
+			r.Windows[i] = w.Window
 			if w.Reason == quota.ReasonLimit && w.ResetsAt.After(refill) {
 				refill = w.ResetsAt
 			}
 		}
-		refills[account] = refill
+		refills[account], assessed[account] = refill, r
 		allExhausted = allExhausted && !refill.IsZero()
 	}
 
@@ -122,7 +126,7 @@ func RecommendReset(now time.Time, readings map[string]quota.Reading, offers []R
 			reason = ResetForExhaustion
 		case !refill.IsZero() && offer.ExpiresAt.Before(refill):
 			reason = ResetAddsCapacity
-		case refill.IsZero() && bridgesGap(r, offer):
+		case refill.IsZero() && bridgesGap(assessed[offer.Account], offer):
 			reason = ResetAddsCapacity
 		}
 		if reason != "" && reopens(r, offer, now, p) {

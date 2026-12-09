@@ -257,6 +257,17 @@ func TestResetForecastWindowShape(t *testing.T) {
 			offer: 24 * hour,
 		},
 		{
+			// Read as resetting a week after epoch, it reaches its limit
+			// after that reset rather than before the 200 hours reported.
+			name: "a reset beyond the period is read as one period",
+			budget: func() quota.Window {
+				w := window("budget", 0.72, 200*hour)
+				w.BurnPerHour = 0.28 / 180
+				return w
+			}(),
+			offer: 24 * hour,
+		},
+		{
 			name: "an offer that outlives the period waits",
 			budget: func() quota.Window {
 				w := binding(quota.Budget)
