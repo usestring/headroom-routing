@@ -1,8 +1,8 @@
 # Conformance fixtures
 
 One policy, several implementations. These fixtures are the canonical statement of what the Go
-`quota` package, the deprecated Go `headroom` facade and the JavaScript reference
-`src/quota.mjs` must agree on. No implementation is canonical on its own. If one disagrees
+`quota` package, the `demand` ranking and the deprecated Go `headroom` facade must agree on. The
+JavaScript reference they were first written against has been removed. No implementation is canonical on its own. If one disagrees
 about a case here, the case or that implementation is wrong. It is never just "the other
 language's behaviour".
 
@@ -74,25 +74,21 @@ above and its share as `usedPercent / 100`. It orders the usable accounts from e
 
 Every implementation maps its native strings onto these. The mapping is part of the spec:
 
-| canonical | Go `quota.Reason` | Go `headroom` `Standing.Reason` | JS `status` |
-| --- | --- | --- | --- |
-| `ok` | `ok` | `""` | `ok` |
-| `unread` | `unread` | `unread` | `unknown`, `unavailable`, `partial` |
-| `stale` | `stale` | `stale` | `stale`, `reset-unobserved` |
-| `reserve` | `reserve`, `reserved_capacity` | `reserve`, `reserved_capacity` | `reserve` |
-| `limit` | `limit` | `limit` | `exhausted` |
-| `expired` | `expired` | `expired` | — |
-| `error` | `invalid_options` | `invalid_options` | — |
-
-`unavailable` and `partial` are `unread` rather than a separate reason: in each case the library
-refuses to authorize a launch because it does not have a trustworthy reading, which is the same
-decision Go reaches from a missing window.
+| canonical | Go `quota.Reason` | Go `headroom` `Standing.Reason` |
+| --- | --- | --- |
+| `ok` | `ok` | `""` |
+| `unread` | `unread` | `unread` |
+| `stale` | `stale` | `stale` |
+| `reserve` | `reserve`, `reserved_capacity` | `reserve`, `reserved_capacity` |
+| `limit` | `limit` | `limit` |
+| `expired` | `expired` | `expired` |
+| `error` | `invalid_options` | `invalid_options` |
 
 ## Known divergences
 
 `known-divergences.json` is empty because every runner passes every fixture. The runners
 support explicit expected failures of the form `{ "case", "impl", "field", "why" }`, where
-`impl` is `quota`, `go` (the `headroom` facade) or `js`.
+`impl` is `quota` or `go` (the `headroom` facade).
 
 - A listed divergence must still fail. If a runner finds the field passing, the entry is stale
   and the test fails until it is removed. Progress cannot be silently lost by deleting an
@@ -103,8 +99,7 @@ support explicit expected failures of the form `{ "case", "impl", "field", "why"
 ## Running
 
 ```sh
-go test ./...        # quota/conformance_test.go and headroom/conformance_test.go
-npm test             # tests/conformance.test.mjs
+go test ./...   # the quota, demand, headroom and cmd/headroom conformance runners
 ```
 
 Every runner reads the same files. None may special-case a case name.

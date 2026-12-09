@@ -1,23 +1,20 @@
 # Planner, ledger, allocation and cost fixtures
 
 These fixtures state what the forecast planner, the reservation ledger, allocation and the cost
-estimate must do. Every port of `demand/plan` runs them. The JavaScript reference in `src/`
-generates them, so they cannot drift from it:
+estimate must do. Every port of `demand/plan` runs them:
 
 ```sh
-node conformance/plan/generate.mjs    # rewrite the files after changing src/ or a case
-npm test                              # tests/fixtures.test.mjs fails while any file is stale
+go test ./demand/plan/
 ```
 
-`tests/fixtures.test.mjs` checks that each file is byte for byte what the generator writes, and
-replays every case from the parsed file through `src/`, the way another language's runner reads
-it. Never edit a fixture by hand while the generator exists. Change the case in `generate.mjs`
-or the reference, then regenerate. Once the JavaScript is removed, `generate.mjs` goes with it
-and these files become the hand-maintained spec.
+The JavaScript reference generated them and checked each case against itself. It has been
+removed, so these files are now the hand-maintained spec. Change a case only with the reason in
+the commit, and keep every recorded input so a runner never needs a generator. The `generated`
+field below records how the files were first written.
 
 | File | Cases | Exercises |
 | --- | --- | --- |
-| `planner.json` | Named planning problems, mostly restating `tests/model`, `planning`, `expiration` and `protected-capacity` | `Select` |
+| `planner.json` | Named planning problems, mostly restating the reference's model, planning, expiration and protected-capacity tests | `Select` |
 | `planner-seeded.json` | 40 seeded three-subscription fleets, each under the exact planner, an unpruned beam and a width-one beam | `Select` |
 | `scores.json` | Pairs of scores | `CompareScores` |
 | `ledger.json` | Operation sequences from an empty ledger | `Ledger` methods |
@@ -155,5 +152,5 @@ Every field of `want` is fixed, except:
   `1e-9 × max(1, |want|)`. Every other number is exact.
 - An error's message is informative. The fixed part is that the operation fails.
 
-The seeded fleets use a linear congruential generator, seed 73, defined in `generate.mjs`. The
-fixture records each drawn input, so a runner never needs the generator.
+The seeded fleets were drawn from a linear congruential generator, seed 73, in the removed
+generator. The fixture records each drawn input, so a runner never needs it.

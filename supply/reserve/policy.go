@@ -1,8 +1,9 @@
 package reserve
 
 import (
-	"math"
 	"time"
+
+	"github.com/usestring/headroom-routing/supply/forecast"
 )
 
 // DefaultPolicy keeps half of each window and lends none of it: lose-it has
@@ -28,19 +29,16 @@ func DefaultPolicy() Policy {
 // margin and the account's own floor, when that keeps less than the reserve.
 // The short reserve then falls to lose-it's short floor within ShortWithin.
 // Keep uses the levels and floors as given; Evaluate applies forecast mode.
+// It is forecast.Lend.KeepFor, the rule a lender applies, so what an
+// account keeps from its own pool and what it keeps back from lending agree.
 func (p Policy) Keep(l Levels, until time.Duration, ownerNeed float64) (long, short float64) {
-	long, short = l.Reserve, l.ShortReserve
-	if !(ownerNeed >= 0) {
-		return long, short
+	tiers := make([]forecast.LendTier, len(p.LoseIt.Tiers))
+	for i, t := range p.LoseIt.Tiers {
+		tiers[i] = forecast.LendTier{Within: t.Within, Floor: t.Floor}
 	}
-	_, g, ok := p.glide(l, until, ownerNeed)
-	if ok && g < l.Reserve {
-		long = g
-		if until <= p.LoseIt.ShortWithin {
-			short = math.Min(short, p.LoseIt.ShortFloor)
-		}
-	}
-	return long, short
+	lend := forecast.Lend{Reserve: l.Reserve, Floor: l.LoseItFloor, Tiers: tiers, Margin: p.LoseIt.Margin,
+		ShortReserve: l.ShortReserve, ShortFloor: p.LoseIt.ShortFloor, ShortWithin: p.LoseIt.ShortWithin}
+	return lend.KeepFor(until, ownerNeed)
 }
 
 // tierFloor is the floor of the first tier until falls in; ok is false

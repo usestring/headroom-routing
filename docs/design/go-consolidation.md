@@ -1,7 +1,8 @@
 # Consolidating quota routing into one Go module
 
-Status: proposal. This document and the type-only skeleton under `quota/`, `supply/` and `demand/`
-are the first step. No logic is ported yet.
+Status: implemented. Every node through N16 has landed: `quota`, `supply/...`, `demand/...`, the
+`headroom` facade and the `cmd/` tools are Go, and the JavaScript reference is removed. The
+conformance fixtures stay as JSON and the Go runners read them. N17 tags `v0.1.0`.
 
 ## Goal
 

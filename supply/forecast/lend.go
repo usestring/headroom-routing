@@ -44,15 +44,27 @@ type Lend struct {
 // tier's floor, the owner's need to the reset plus the margin, and the
 // account's own floor, when that keeps less than the reserve.
 func (l Lend) Keep(until time.Duration) (long, short float64) {
+	if l.NeedPerHour < 0 {
+		return l.Reserve, l.ShortReserve
+	}
+	return l.KeepFor(until, l.NeedPerHour*until.Hours())
+}
+
+// KeepFor is Keep for an owner forecast to use need of the long window
+// before it resets, in place of NeedPerHour; a negative or NaN need is no
+// forecast yet. It lets a caller that forecasts the whole need, such as
+// supply/reserve, keep exactly what Keep would without dividing it by the
+// hours and multiplying back.
+func (l Lend) KeepFor(until time.Duration, need float64) (long, short float64) {
 	long, short = l.Reserve, l.ShortReserve
-	if until <= 0 || l.NeedPerHour < 0 {
+	if until <= 0 || !(need >= 0) {
 		return long, short
 	}
 	for _, t := range l.Tiers {
 		if until > t.Within {
 			continue
 		}
-		g := min(max(t.Floor, l.NeedPerHour*until.Hours()+l.Margin, l.Floor), 1)
+		g := min(max(t.Floor, need+l.Margin, l.Floor), 1)
 		if g < l.Reserve {
 			long = g
 			if until <= l.ShortWithin {

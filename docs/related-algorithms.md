@@ -24,12 +24,12 @@ objective, and dynamic programming is the method used to search the allowed allo
 
 | Mechanism | Code location | How close is the match? |
 | --- | --- | --- |
-| Two-class critical-level admission | [`reservedCapacity` and `fits`](../src/model.mjs); Go [`Options` and `AssessWithOptions`](../headroom/headroom.go) | Direct match to a caller-selected threshold rule: ordinary work leaves the floor, sensitive work can use it. Optimal threshold selection and time-dependent class levels are absent. Go only checks positive headroom; JavaScript also checks and reserves the full estimated job cost. |
+| Two-class critical-level admission | [`reserveFor` and `fits`](../demand/plan/planner.go); Go [`Options` and `AssessWithOptions`](../headroom/headroom.go) | Direct match to a caller-selected threshold rule: ordinary work leaves the floor, sensitive work can use it. Optimal threshold selection and time-dependent class levels are absent. Go only checks positive headroom; JavaScript also checks and reserves the full estimated job cost. |
 | Littlewood protection levels | The same reserve fields and access flag | The protected-capacity mechanism is shared. Littlewood's calculation is not implemented: the APIs have no fare/value ratio or distribution of future sensitive demand from which to calculate an optimal reserve. |
-| First-expiry allocation | [`advance` and `compareScores`](../src/model.mjs); the `snapshot-earliest` baseline in [`runReplay`](../evaluation/replay.mjs) | The baseline explicitly sorts by earliest reset. The planner instead scores actual forecast waste, favoring earlier expiry only after minimizing blocks. Go's [`Urgency`](../headroom/headroom.go) weighs both headroom and reset time, so it is not strict first-expiry ordering either. |
-| Dynamic programming | Memoized `solve` inside [`selectSubscription`](../src/model.mjs) | Direct use of the general search technique over a custom state and objective. `beamSolve` approximates the search when it prunes. This does not make the objective or policy identical to Topkis's or Littlewood's. |
-| Rate-limit admission | [`fits` and `advance`](../src/model.mjs) | Shared capacity checks, with full renewal at reset rather than incremental token refill. The implementation does not run RFC 2697's metering or color-marking algorithm. |
-| Accounting for committed work | [`projectedSpend`](../src/reservations.mjs) and [`allocateAgent`](../src/allocation.mjs) | A separate accounting mechanism: idle estimates and unreported spend reduce available capacity before another launch. It is not supplied by expiry ordering or a reserve threshold alone. |
+| First-expiry allocation | [`advance`](../demand/plan/planner.go) and [`CompareScores`](../demand/plan/score.go); the `snapshot-earliest` baseline in [`headroom-replay`](../cmd/headroom-replay/replay.go) | The baseline explicitly sorts by earliest reset. The planner instead scores actual forecast waste, favoring earlier expiry only after minimizing blocks. Go's [`Urgency`](../headroom/headroom.go) weighs both headroom and reset time, so it is not strict first-expiry ordering either. |
+| Dynamic programming | Memoized `exact` search inside [`Select`](../demand/plan/planner.go) | Direct use of the general search technique over a custom state and objective. The `beam` search approximates the search when it prunes. This does not make the objective or policy identical to Topkis's or Littlewood's. |
+| Rate-limit admission | [`fits` and `advance`](../demand/plan/planner.go) | Shared capacity checks, with full renewal at reset rather than incremental token refill. The implementation does not run RFC 2697's metering or color-marking algorithm. |
+| Accounting for committed work | [`ProjectedSpend`](../demand/plan/ledger.go) and [`Allocate`](../demand/plan/allocate.go) | A separate accounting mechanism: idle estimates and unreported spend reduce available capacity before another launch. It is not supplied by expiry ordering or a reserve threshold alone. |
 
 For the JavaScript planner the composition is:
 
@@ -52,7 +52,7 @@ Two limiting examples make the relationship concrete:
   If the other quota window is nonbinding, this is the single-stock, two-class threshold rule.
 - When two accounts both fit a job that spends before either weekly reset, and no future work is
   threatened, the planner favors earlier expiry. With an upcoming large or account-restricted job,
-  preserving its fit can take precedence. The existing [model scenarios](../tests/model.test.mjs)
+  preserving its fit can take precedence. The existing [planner fixtures](../conformance/plan/planner.json)
   include an earliest-expiry counterexample that routes a small job to the later account so both
   jobs can run.
 
