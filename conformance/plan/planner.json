@@ -1,0 +1,5223 @@
+{
+  "generated": "node conformance/plan/generate.mjs; do not edit by hand",
+  "kind": "planner",
+  "windows": { "session": { "kind": "burst", "length": 300 }, "weekly": { "kind": "budget", "length": 10080 } },
+  "cases": [
+    {
+      "name": "one-subscription-with-room",
+      "why": "One subscription with room takes the request.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "only", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "only",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["only"],
+        "candidates": [
+          {
+            "id": "only",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["only"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "only", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "ties-break-by-id",
+      "why": "Equal subscriptions break ties by id, not input order.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "earlier-budget-first",
+      "why": "When throughput ties, the budget window that resets first is spent first.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 8, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "early",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 106, "earlyExpiryUnitMinutes": 60226, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["early"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 106, "earlyExpiryUnitMinutes": 60226, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["early"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 106, "earlyExpiryUnitMinutes": 80266, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 10, "weeklyRemaining": 8 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "full-burst-loses",
+      "why": "A full burst window cannot win on budget urgency.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "later",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1002198, "sessionExposure": 10.4,
+          "admissionPressure": 10.4
+        },
+        "plan": ["later"],
+        "candidates": [
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1002198,
+              "sessionExposure": 10.4, "admissionPressure": 10.4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 0, "weeklyRemaining": 100 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "budget-is-hard-limit",
+      "why": "The budget window is also a hard capacity limit.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 1, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "later",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 99, "earlyExpiryUnitMinutes": 10119, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["later"],
+        "candidates": [
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 99, "earlyExpiryUnitMinutes": 10119, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 10, "weeklyRemaining": 1 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-burst-fit",
+      "why": "A request exactly equal to the burst remaining fits.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "only", "sessionCapacity": 10, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "only",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 10,
+          "admissionPressure": 10
+        },
+        "plan": ["only"],
+        "candidates": [
+          {
+            "id": "only",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 10,
+              "admissionPressure": 10
+            },
+            "plan": ["only"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "only", "sessionRemaining": 2, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-budget-fit",
+      "why": "A request exactly equal to the budget remaining fits.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "only", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 2, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "only",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["only"],
+        "candidates": [
+          {
+            "id": "only",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["only"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "only", "sessionRemaining": 10, "weeklyRemaining": 2 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "one-unit-over",
+      "why": "One unit above the remaining cannot launch.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "only", "sessionCapacity": 10, "sessionRemaining": 1, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 300,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 8.1,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "only", "sessionRemaining": 1, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "no-subscriptions",
+      "why": "No subscriptions yields no selection and no retry time.",
+      "input": { "subscriptions": [], "requests": [{ "at": 0, "units": 2 }] },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "disabled-ineligible",
+      "why": "A disabled subscription is ineligible.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "enabled": false
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "all-disabled",
+      "why": "With every subscription disabled nothing is selected.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "enabled": false
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "outage-cannot-win",
+      "why": "A subscription in a known outage cannot take the request.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "availableAt": 30
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "outage-ending-now",
+      "why": "An outage ending now is eligible.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "availableAt": 0
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "allowed-ids-constrain",
+      "why": "A request's allowed ids constrain the selection.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "allowedIds": ["b"] }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "empty-allowed-ids",
+      "why": "An empty allowed set admits no subscription, unlike an absent one.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "allowedIds": [] }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "budget-reset-at-now",
+      "why": "A budget reset at now replenishes before selection.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 0, "weeklyResetAt": 0
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0,
+          "sessionExposure": 0.0013333333333333335, "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0,
+              "sessionExposure": 0.0013333333333333335, "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "burst-reset-at-now",
+      "why": "A burst reset at now replenishes before selection.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 0, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "less-burst-pressure",
+      "why": "With the same deadlines, less burst-window pressure wins.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 4,
+          "admissionPressure": 4
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 6.4,
+              "admissionPressure": 6.4
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 4,
+              "admissionPressure": 4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "larger-plan-absorbs",
+      "why": "At equal normalized usage, the larger burst window absorbs more work.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 9, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 20, "sessionRemaining": 18, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 199, "earlyExpiryUnitMinutes": 199, "sessionExposure": 0.55,
+          "admissionPressure": 0.55
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 199, "earlyExpiryUnitMinutes": 199,
+              "sessionExposure": 0.6000000000000001, "admissionPressure": 0.6000000000000001
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 199, "earlyExpiryUnitMinutes": 199, "sessionExposure": 0.55,
+              "admissionPressure": 0.55
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 9, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 18, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "imminent-burst-reset",
+      "why": "An imminent burst reset makes a short burst cheap.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 1, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198,
+          "sessionExposure": 0.021333333333333336, "admissionPressure": 6.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198,
+              "sessionExposure": 0.021333333333333336, "admissionPressure": 6.4
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198,
+              "sessionExposure": 0.41200000000000003, "admissionPressure": 4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "protect-pinned-future",
+      "why": "Capacity a future pinned request needs is protected.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 8, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 30, "units": 8, "allowedIds": ["early"] }]
+      },
+      "want": {
+        "selectedId": "later",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 6.16,
+          "admissionPressure": 7.200000000000001
+        },
+        "plan": ["later", "early"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 106, "earlyExpiryUnitMinutes": 60226,
+              "sessionExposure": 0.39999999999999997, "admissionPressure": 0.4
+            },
+            "plan": ["early", null]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 6.16,
+              "admissionPressure": 7.200000000000001
+            },
+            "plan": ["later", "early"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 10, "weeklyRemaining": 8 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "preserve-large-job-fit",
+      "why": "A future large request's fit outranks earlier budget expiry; greedy earliest-expiry would block it.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "large", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 60
+          },
+          {
+            "id": "small", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4 }, { "at": 1, "units": 10 }]
+      },
+      "want": {
+        "selectedId": "small",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 186, "earlyExpiryUnitMinutes": 901986,
+          "sessionExposure": 19.96666666666667, "admissionPressure": 30
+        },
+        "plan": ["small", "large"],
+        "candidates": [
+          {
+            "id": "large",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 196, "earlyExpiryUnitMinutes": 962116, "sessionExposure": 5.2,
+              "admissionPressure": 5.2
+            },
+            "plan": ["large", null]
+          },
+          {
+            "id": "small",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 186, "earlyExpiryUnitMinutes": 901986,
+              "sessionExposure": 19.96666666666667, "admissionPressure": 30
+            },
+            "plan": ["small", "large"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "large", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "small", "sessionRemaining": 4, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "budget-exhaustion-strands",
+      "why": "Exhausting a budget window must not strand a future pinned request.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 4, "weeklyResetAt": 60
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4 }, { "at": 1, "units": 4, "allowedIds": ["a"] }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 96, "earlyExpiryUnitMinutes": 96,
+          "sessionExposure": 3.1946666666666665, "admissionPressure": 4.800000000000001
+        },
+        "plan": ["b", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 1.6,
+              "admissionPressure": 1.6
+            },
+            "plan": ["a", null]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 96, "earlyExpiryUnitMinutes": 96,
+              "sessionExposure": 3.1946666666666665, "admissionPressure": 4.800000000000001
+            },
+            "plan": ["b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 4 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "future-burst-reset-restores",
+      "why": "A future burst reset restores the ability to serve.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 1, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 60
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4 }, { "at": 1, "units": 10, "allowedIds": ["a"] }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 186, "earlyExpiryUnitMinutes": 861906,
+          "sessionExposure": 10.005333333333333, "admissionPressure": 11.6
+        },
+        "plan": ["a", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 186, "earlyExpiryUnitMinutes": 861906,
+              "sessionExposure": 10.005333333333333, "admissionPressure": 11.6
+            },
+            "plan": ["a", "a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 186, "earlyExpiryUnitMinutes": 901986, "sessionExposure": 11.6,
+              "admissionPressure": 13.2
+            },
+            "plan": ["b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "future-budget-reset-restores",
+      "why": "A future budget reset restores the ability to serve.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 20, "sessionRemaining": 20, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 4, "weeklyResetAt": 1
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4 }, { "at": 1, "units": 4, "allowedIds": ["a"] }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 3.192,
+          "admissionPressure": 4
+        },
+        "plan": ["a", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 3.192,
+              "admissionPressure": 4
+            },
+            "plan": ["a", "a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 40416,
+              "sessionExposure": 2.397333333333333, "admissionPressure": 4
+            },
+            "plan": ["b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 20, "weeklyRemaining": 4 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "budget-burn-over-smoothing",
+      "why": "Budget burn takes precedence over burst smoothing when throughput ties.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 3, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 3, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "early",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 101, "earlyExpiryUnitMinutes": 10121,
+          "sessionExposure": 8.100000000000001, "admissionPressure": 8.1
+        },
+        "plan": ["early"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 101, "earlyExpiryUnitMinutes": 10121,
+              "sessionExposure": 8.100000000000001, "admissionPressure": 8.1
+            },
+            "plan": ["early"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 101, "earlyExpiryUnitMinutes": 30161,
+              "sessionExposure": 5.300000000000001, "admissionPressure": 5.300000000000001
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 3, "weeklyRemaining": 3 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "burst-buffer-excludes-fit",
+      "why": "A burst buffer excludes an otherwise exact fit.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 1
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198,
+          "sessionExposure": 11.75999999999999, "admissionPressure": 8.5
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198,
+              "sessionExposure": 11.75999999999999, "admissionPressure": 8.5
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 1, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "burst-buffer-boundary",
+      "why": "A burst buffer allows a fit up to the protected boundary.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 3, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+          "sessionExposure": 13.25999999999999, "admissionPressure": 10
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+              "sessionExposure": 13.25999999999999, "admissionPressure": 10
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 2, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "budget-buffer-binds",
+      "why": "A budget buffer also binds.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 2, "weeklyResetAt": 10080, "weeklyBuffer": 1
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 1 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "request-too-large",
+      "why": "A request larger than every window has no plan and no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 11 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 200, "earlyExpiryUnitMinutes": 200, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "simultaneous-spread",
+      "why": "Simultaneous requests spread across identical subscriptions.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 0, "units": 2 }, { "at": 0, "units": 2 }, { "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 192, "earlyExpiryUnitMinutes": 192, "sessionExposure": 3.2,
+          "admissionPressure": 6.4
+        },
+        "plan": ["a", "b", "a", "b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 192, "earlyExpiryUnitMinutes": 192, "sessionExposure": 3.2,
+              "admissionPressure": 6.4
+            },
+            "plan": ["a", "b", "a", "b"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 192, "earlyExpiryUnitMinutes": 192, "sessionExposure": 3.2,
+              "admissionPressure": 6.4
+            },
+            "plan": ["b", "a", "a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 17,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "unavoidable-block",
+      "why": "Blocking is counted when aggregate burst capacity is insufficient.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }, { "at": 0, "units": 10 }, { "at": 0, "units": 10 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 180, "sessionExposure": 20,
+          "admissionPressure": 30
+        },
+        "plan": ["a", "b", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 180, "sessionExposure": 20,
+              "admissionPressure": 30
+            },
+            "plan": ["a", "b", null]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 180, "sessionExposure": 20,
+              "admissionPressure": 30
+            },
+            "plan": ["b", "a", null]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "indivisible-request",
+      "why": "Aggregate room does not make an indivisible request fit; retry at the next burst reset.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 6, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 6, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 7 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 300,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 200, "earlyExpiryUnitMinutes": 200, "sessionExposure": 3.2,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 6, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 6, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-earliest-joint",
+      "why": "The retry time is the earliest moment both windows of some subscription fit.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 0, "weeklyResetAt": 60
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 20, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 20,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 1,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 },
+          { "id": "b", "sessionRemaining": 0, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-waits-for-both",
+      "why": "A subscription out of both windows retries when both have reset.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 0, "weeklyResetAt": 60
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 60,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0,
+          "sessionExposure": 0.3333333333333333, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "outage-in-retry",
+      "why": "An outage's end is a retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "availableAt": 45
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 45,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reset-before-arrival",
+      "why": "A reset at a future arrival happens before that request is placed.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }, { "at": 10, "units": 10 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 80, "earlyExpiryUnitMinutes": 80,
+          "sessionExposure": 10.333333333333334, "admissionPressure": 20
+        },
+        "plan": ["a", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 80, "earlyExpiryUnitMinutes": 80,
+              "sessionExposure": 10.333333333333334, "admissionPressure": 20
+            },
+            "plan": ["a", "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "waste-in-units",
+      "why": "Budget waste is measured in work units, not shares.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 118, "earlyExpiryUnitMinutes": 118, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 118, "earlyExpiryUnitMinutes": 118, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 118, "earlyExpiryUnitMinutes": 118, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 20 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "early-reset-future-work",
+      "why": "Future work after an early reset still favours spending the earlier quota.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 8, "weeklyResetAt": 60
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 70, "units": 6, "allowedIds": ["later"] }]
+      },
+      "want": {
+        "selectedId": "early",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 60220,
+          "sessionExposure": 3.1599999999999997, "admissionPressure": 4.4
+        },
+        "plan": ["early", "later"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 60220,
+              "sessionExposure": 3.1599999999999997, "admissionPressure": 4.4
+            },
+            "plan": ["early", "later"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 80260, "sessionExposure": 5,
+              "admissionPressure": 6.800000000000001
+            },
+            "plan": ["later", "later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 10, "weeklyRemaining": 8 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reservation-changes-decision",
+      "why": "A launch reservation changes the next decision before the snapshot changes.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 6 }],
+        "ledger": {
+          "agents": [
+            { "id": "first", "subscriptionId": "a", "estimatedUnits": 6, "futureUnits": 6, "completed": false }
+          ],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 194, "earlyExpiryUnitMinutes": 194,
+          "sessionExposure": 124.55999999999992, "admissionPressure": 7.2
+        },
+        "plan": ["b"],
+        "candidates": [
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 194, "earlyExpiryUnitMinutes": 194,
+              "sessionExposure": 124.55999999999992, "admissionPressure": 7.2
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 4, "weeklyRemaining": 94 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "stale-snapshot-three-reserved",
+      "why": "Half the burst left with a buffer admits a fourth ten-unit agent.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }],
+        "ledger": {
+          "agents": [
+            { "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false },
+            { "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false },
+            { "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+          ],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 90, "earlyExpiryUnitMinutes": 90, "sessionExposure": 621.6,
+          "admissionPressure": 100
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 90, "earlyExpiryUnitMinutes": 90, "sessionExposure": 621.6,
+              "admissionPressure": 100
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 70 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "stale-snapshot-four-reserved",
+      "why": "Four reserved ten-unit agents leave no room for a fifth on a stale snapshot.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }],
+        "ledger": {
+          "agents": [
+            { "id": "agent-0", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false },
+            { "id": "agent-1", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false },
+            { "id": "agent-2", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false },
+            { "id": "agent-3", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+          ],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 300,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 915,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 60 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reservations-bind-budget",
+      "why": "Reservations constrain the budget window independently.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 4, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "ledger": {
+          "agents": [{ "id": "busy", "subscriptionId": "a", "estimatedUnits": 3, "futureUnits": 3, "completed": false }],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10080,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 4, "earlyExpiryUnitMinutes": 4,
+          "sessionExposure": 30.23999999999998, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 7, "weeklyRemaining": 1 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "oversubscription-visible",
+      "why": "Oversubscription shows as negative headroom and admits nothing.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "ledger": {
+          "agents": [
+            { "id": "busy", "subscriptionId": "a", "estimatedUnits": 12, "futureUnits": 12, "completed": false }
+          ],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 483.8399999999997, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": -2, "weeklyRemaining": 88 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "buffer-and-future-survive-reset",
+      "why": "A buffer and ongoing future reservations survive a burst reset, so no retry helps.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 7, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 2
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "ledger": {
+          "agents": [{ "id": "idle", "subscriptionId": "a", "estimatedUnits": 7, "futureUnits": 7, "completed": false }],
+          "charges": []
+        }
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 272.3699999999999, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": -2, "weeklyRemaining": 93 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "unreachable-budget-expires",
+      "why": "Budget capacity unreachable through the burst window is allowed to expire.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 8, "weeklyResetAt": 60
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 1, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 6, "earlyExpiryUnitMinutes": 6, "sessionExposure": 2,
+          "admissionPressure": 10
+        },
+        "plan": ["a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 6, "earlyExpiryUnitMinutes": 6, "sessionExposure": 2,
+              "admissionPressure": 10
+            },
+            "plan": ["a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 2, "weeklyRemaining": 8 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "unused-budget-buffer-expires",
+      "why": "An unused budget buffer counts as expired quota.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "weeklyBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+          "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 90 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "forecast-alone",
+      "why": "Without a forecast the first subscription by id wins.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 2, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 2, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 2,
+          "admissionPressure": 2
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 2,
+              "admissionPressure": 2
+            },
+            "plan": ["a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 2,
+              "admissionPressure": 2
+            },
+            "plan": ["b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 2, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 2, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "forecast-changes-route",
+      "why": "The same snapshot routes differently when the forecast pins later work.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 2, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 2, "sessionRemaining": 2, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 1, "units": 2, "allowedIds": ["a"] }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 196, "earlyExpiryUnitMinutes": 196,
+          "sessionExposure": 3.9933333333333336, "admissionPressure": 6
+        },
+        "plan": ["b", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 198, "sessionExposure": 2,
+              "admissionPressure": 2
+            },
+            "plan": ["a", null]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 196, "earlyExpiryUnitMinutes": 196,
+              "sessionExposure": 3.9933333333333336, "admissionPressure": 6
+            },
+            "plan": ["b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 2, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 2, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 4,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "capacity-scaling-base",
+      "why": "Baseline for the capacity-scaling pair.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 5, "units": 3 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 195, "earlyExpiryUnitMinutes": 195,
+          "sessionExposure": 6.0649999999999995, "admissionPressure": 10.1
+        },
+        "plan": ["b", "b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 195, "earlyExpiryUnitMinutes": 195,
+              "sessionExposure": 7.284999999999999, "admissionPressure": 13.700000000000001
+            },
+            "plan": ["a", "b"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 195, "earlyExpiryUnitMinutes": 195,
+              "sessionExposure": 6.0649999999999995, "admissionPressure": 10.1
+            },
+            "plan": ["b", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 5,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "capacity-scaling-tenfold",
+      "why": "Scaling every capacity and request tenfold keeps the plan.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 40, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 20 }, { "at": 5, "units": 30 }]
+      },
+      "want": {
+        "selectedId": "b",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 1950, "earlyExpiryUnitMinutes": 1950, "sessionExposure": 60.65,
+          "admissionPressure": 101
+        },
+        "plan": ["b", "b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 1950, "earlyExpiryUnitMinutes": 1950, "sessionExposure": 72.85,
+              "admissionPressure": 137
+            },
+            "plan": ["a", "b"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 1950, "earlyExpiryUnitMinutes": 1950, "sessionExposure": 60.65,
+              "admissionPressure": 101
+            },
+            "plan": ["b", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 40, "weeklyRemaining": 1000 },
+          { "id": "b", "sessionRemaining": 100, "weeklyRemaining": 1000 }
+        ],
+        "exploredStates": 5,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "acknowledged-spend-not-double-counted",
+      "why": "Spend a snapshot already includes is not subtracted again.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 45, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 495, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "ledger": {
+          "agents": [
+            { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+          ],
+          "charges": [
+            {
+              "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+              "sessionIncluded": true, "weeklyIncluded": true
+            }
+          ]
+        }
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 269.36,
+          "admissionPressure": 65.61
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 269.36,
+              "admissionPressure": 65.61
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 20, "weeklyRemaining": 480 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "unacknowledged-spend-counted",
+      "why": "Spend a snapshot does not yet include is subtracted once per window.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "ledger": {
+          "agents": [
+            { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+          ],
+          "charges": [
+            {
+              "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+              "sessionIncluded": false, "weeklyIncluded": false
+            }
+          ]
+        }
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 269.36,
+          "admissionPressure": 65.61
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 269.36,
+              "admissionPressure": 65.61
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 20, "weeklyRemaining": 480 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "pending-spend-from-old-window-dropped",
+      "why": "Unacknowledged spend against an earlier reset no longer reduces headroom.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 290, "weeklyCapacity": 1000,
+            "weeklyRemaining": 500, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "ledger": {
+          "agents": [
+            { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+          ],
+          "charges": [
+            {
+              "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 280, "weeklyResetAt": 10080,
+              "sessionIncluded": false, "weeklyIncluded": false
+            }
+          ]
+        }
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 115.533,
+          "admissionPressure": 43.56
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 494, "earlyExpiryUnitMinutes": 494, "sessionExposure": 115.533,
+              "admissionPressure": 43.56
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 35, "weeklyRemaining": 480 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "permutation-1",
+      "why": "Input order cannot change the selection or plan.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "c", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 5, "units": 3 }, { "at": 10, "units": 4 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+          "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+        },
+        "plan": ["a", "b", "c"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["a", "b", "c"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["b", "a", "c"]
+          },
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["c", "a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 39,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "permutation-2",
+      "why": "Input order cannot change the selection or plan.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "c", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 5, "units": 3 }, { "at": 10, "units": 4 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+          "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+        },
+        "plan": ["a", "b", "c"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["a", "b", "c"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["b", "a", "c"]
+          },
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["c", "a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 39,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "permutation-3",
+      "why": "Input order cannot change the selection or plan.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "c", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 5, "units": 3 }, { "at": 10, "units": 4 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+          "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+        },
+        "plan": ["a", "b", "c"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["a", "b", "c"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["b", "a", "c"]
+          },
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 291, "earlyExpiryUnitMinutes": 291,
+              "sessionExposure": 2.8316666666666666, "admissionPressure": 4.6000000000000005
+            },
+            "plan": ["c", "a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 39,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "immediate-spend-burns-old-budget",
+      "why": "Immediate spend burns the budget that resets first.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": "early",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+          "sessionExposure": 6.3999999999999995, "admissionPressure": 6.4
+        },
+        "plan": ["early"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+              "sessionExposure": 6.3999999999999995, "admissionPressure": 6.4
+            },
+            "plan": ["early"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 4,
+              "admissionPressure": 4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-after-reset-misses-old-budget",
+      "why": "Spend expected after a budget reset cannot burn the old quota.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 20 }]
+      },
+      "want": {
+        "selectedId": "later",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 4,
+          "admissionPressure": 4
+        },
+        "plan": ["later"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 200, "earlyExpiryUnitMinutes": 1007200, "sessionExposure": 6.4,
+              "admissionPressure": 6.4
+            },
+            "plan": ["early"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 4,
+              "admissionPressure": 4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-before-reset-burns-old-budget",
+      "why": "Spend expected before a budget reset burns the old quota.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "early", "sessionCapacity": 10, "sessionRemaining": 4, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10
+          },
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 9 }]
+      },
+      "want": {
+        "selectedId": "early",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+          "sessionExposure": 6.3999999999999995, "admissionPressure": 6.4
+        },
+        "plan": ["early"],
+        "candidates": [
+          {
+            "id": "early",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+              "sessionExposure": 6.3999999999999995, "admissionPressure": 6.4
+            },
+            "plan": ["early"]
+          },
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 4,
+              "admissionPressure": 4
+            },
+            "plan": ["later"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "early", "sessionRemaining": 4, "weeklyRemaining": 100 },
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-at-reset-is-renewed",
+      "why": "Spend exactly at a budget reset belongs to the renewed quota.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 10 }],
+        "horizon": 10
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "commitments-survive-burst-reset",
+      "why": "Unspent commitments survive a burst reset and constrain later placements.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 2, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "spendAt": 4, "allowedIds": ["a"] }, { "at": 3, "units": 10 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 180,
+          "sessionExposure": 19.96666666666667, "admissionPressure": 30
+        },
+        "plan": ["a", "b"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 180,
+              "sessionExposure": 19.96666666666667, "admissionPressure": 30
+            },
+            "plan": ["a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "settlement-no-spare",
+      "why": "Settling a reservation does not create spare capacity.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 2, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "spendAt": 3 }, { "at": 3, "units": 1 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 90, "earlyExpiryUnitMinutes": 90,
+          "sessionExposure": 10.066666666666666, "admissionPressure": 10
+        },
+        "plan": ["a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 90, "earlyExpiryUnitMinutes": 90,
+              "sessionExposure": 10.066666666666666, "admissionPressure": 10
+            },
+            "plan": ["a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reset-after-settlement",
+      "why": "A reset after settlement releases the settled cost.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 3, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "spendAt": 2 }, { "at": 3, "units": 10 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 80, "earlyExpiryUnitMinutes": 80, "sessionExposure": 10.1,
+          "admissionPressure": 20
+        },
+        "plan": ["a", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 80, "earlyExpiryUnitMinutes": 80, "sessionExposure": 10.1,
+              "admissionPressure": 20
+            },
+            "plan": ["a", "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "simultaneous-resets",
+      "why": "Both windows keep a commitment through simultaneous resets.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 2, "weeklyCapacity": 10,
+            "weeklyRemaining": 10, "weeklyResetAt": 2
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "spendAt": 5 }, { "at": 3, "units": 1 }],
+        "horizon": 6
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 50, "sessionExposure": 0.2,
+          "admissionPressure": 10
+        },
+        "plan": ["a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 50, "sessionExposure": 0.2,
+              "admissionPressure": 10
+            },
+            "plan": ["a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 10 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-beyond-horizon",
+      "why": "Spend beyond the horizon is still held, and the held budget counts as unused.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 20 }],
+        "horizon": 10
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "settle-out-of-order",
+      "why": "Commitments can settle out of admission order.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 3, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 4, "spendAt": 5 },
+          { "at": 1, "units": 4, "spendAt": 2 },
+          { "at": 4, "units": 6 }
+        ]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 86, "earlyExpiryUnitMinutes": 86, "sessionExposure": 10.02,
+          "admissionPressure": 18
+        },
+        "plan": ["a", "a", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 86, "earlyExpiryUnitMinutes": 86, "sessionExposure": 10.02,
+              "admissionPressure": 18
+            },
+            "plan": ["a", "a", "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 3,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-fifty-requests",
+      "why": "A width-four beam spreads 50 simultaneous requests evenly over 8 subscriptions and reports pruning.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "00", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "01", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "02", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "03", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "04", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "05", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "06", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          },
+          {
+            "id": "07", "sessionCapacity": 100, "sessionRemaining": 100, "sessionResetAt": 300, "weeklyCapacity": 1000,
+            "weeklyRemaining": 1000, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 },
+          { "at": 0, "units": 10, "spendAt": 60 }
+        ],
+        "planner": "beam",
+        "beamWidth": 4
+      },
+      "want": {
+        "selectedId": "00",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+          "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+        },
+        "plan": [
+          "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+          "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+          "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+        ],
+        "candidates": [
+          {
+            "id": "00",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "01",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "01", "00", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "02",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "02", "00", "01", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "03",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "03", "00", "01", "02", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "04",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "04", "00", "01", "02", "03", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "05",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "05", "00", "01", "02", "03", "04", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "06",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "06", "00", "01", "02", "03", "04", "05", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          },
+          {
+            "id": "07",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 7500, "earlyExpiryUnitMinutes": 7500,
+              "sessionExposure": 682.8000000000001, "admissionPressure": 8381
+            },
+            "plan": [
+              "07", "00", "01", "02", "03", "04", "05", "06", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01",
+              "02", "03", "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01", "02", "03",
+              "04", "05", "06", "07", "00", "01", "02", "03", "04", "05", "06", "07", "00", "01"
+            ]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "00", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "01", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "02", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "03", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "04", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "05", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "06", "sessionRemaining": 90, "weeklyRemaining": 1000 },
+          { "id": "07", "sessionRemaining": 90, "weeklyRemaining": 1000 }
+        ],
+        "exploredStates": 12352,
+        "planner": "beam",
+        "optimal": false
+      }
+    },
+    {
+      "name": "beam-reorder-forward",
+      "why": "Beam pruning is deterministic under input order.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "c", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 3, "spendAt": 4 },
+          { "at": 1, "units": 3 },
+          { "at": 2, "units": 3 },
+          { "at": 3, "units": 3 }
+        ],
+        "planner": "beam",
+        "beamWidth": 1
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+          "admissionPressure": 10.8
+        },
+        "plan": ["a", "b", "c", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["a", "b", "c", "a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["b", "a", "c", "a"]
+          },
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["c", "a", "b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 27,
+        "planner": "beam",
+        "optimal": false
+      }
+    },
+    {
+      "name": "beam-reorder-reversed",
+      "why": "Beam pruning is deterministic under input order.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "c", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 3, "spendAt": 4 },
+          { "at": 1, "units": 3 },
+          { "at": 2, "units": 3 },
+          { "at": 3, "units": 3 }
+        ],
+        "planner": "beam",
+        "beamWidth": 1
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+          "admissionPressure": 10.8
+        },
+        "plan": ["a", "b", "c", "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["a", "b", "c", "a"]
+          },
+          {
+            "id": "b",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["b", "a", "c", "a"]
+          },
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 288, "earlyExpiryUnitMinutes": 288, "sessionExposure": 5.364,
+              "admissionPressure": 10.8
+            },
+            "plan": ["c", "a", "b", "a"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 27,
+        "planner": "beam",
+        "optimal": false
+      }
+    },
+    {
+      "name": "beam-holds-oversized",
+      "why": "The beam planner holds requests that cannot fit.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 11 }, { "at": 1, "units": 11 }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 2, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null, null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "pinned-work-exact",
+      "why": "The exact planner keeps room for future pinned work.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 60
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 80
+          },
+          {
+            "id": "c", "sessionCapacity": 6, "sessionRemaining": 6, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 1, "allowedIds": ["c"] },
+          { "at": 1, "units": 4 },
+          { "at": 2, "units": 10, "allowedIds": ["a"] },
+          { "at": 3, "units": 10, "allowedIds": ["b"] }
+        ]
+      },
+      "want": {
+        "selectedId": "c",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 275, "earlyExpiryUnitMinutes": 1802075,
+          "sessionExposure": 23.986666666666665, "admissionPressure": 42.666666666666664
+        },
+        "plan": ["c", "c", "a", "b"],
+        "candidates": [
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 275, "earlyExpiryUnitMinutes": 1802075,
+              "sessionExposure": 23.986666666666665, "admissionPressure": 42.666666666666664
+            },
+            "plan": ["c", "c", "a", "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 6, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 10,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "pinned-work-narrow-beam",
+      "why": "A width-one beam loses future pinned work and reports the approximation.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 60
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 80
+          },
+          {
+            "id": "c", "sessionCapacity": 6, "sessionRemaining": 6, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 1, "allowedIds": ["c"] },
+          { "at": 1, "units": 4 },
+          { "at": 2, "units": 10, "allowedIds": ["a"] },
+          { "at": 3, "units": 10, "allowedIds": ["b"] }
+        ],
+        "planner": "beam",
+        "beamWidth": 1
+      },
+      "want": {
+        "selectedId": "c",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 285, "earlyExpiryUnitMinutes": 1862205,
+          "sessionExposure": 11.661333333333333, "admissionPressure": 13.7
+        },
+        "plan": ["c", "a", null, "b"],
+        "candidates": [
+          {
+            "id": "c",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 285, "earlyExpiryUnitMinutes": 1862205,
+              "sessionExposure": 11.661333333333333, "admissionPressure": 13.7
+            },
+            "plan": ["c", "a", null, "b"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "b", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "c", "sessionRemaining": 6, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 5,
+        "planner": "beam",
+        "optimal": false
+      }
+    },
+    {
+      "name": "exact-expiry-makes-urgent",
+      "why": "A fixed expiration makes otherwise identical quota more urgent.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "z-expiring", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300,
+            "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": "z-expiring",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["z-expiring"],
+        "candidates": [
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["later"]
+          },
+          {
+            "id": "z-expiring",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["z-expiring"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "z-expiring", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-expiry-blocks-admission",
+      "why": "Expiration prevents admission even when resets fall at the deadline.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 10, "units": 2 }],
+        "planner": "exact",
+        "horizon": 20
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 1078,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 1078,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-reset-before-expiry",
+      "why": "A recurring reset before expiration still replenishes.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 5, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 5, "expiresAt": 20
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }, { "at": 5, "units": 10 }, { "at": 20, "units": 2 }],
+        "planner": "exact",
+        "horizon": 30
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 3330,
+          "sessionExposure": 0.6666666666666666, "admissionPressure": 20
+        },
+        "plan": ["a", "a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 3330,
+              "sessionExposure": 0.6666666666666666, "admissionPressure": 20
+            },
+            "plan": ["a", "a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 3,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-ordinary-to-boundary",
+      "why": "Ordinary work fits up to the protected boundary.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 6 }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 14, "earlyExpiryUnitMinutes": 14,
+          "sessionExposure": 8.15999999999999, "admissionPressure": 4.9
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 14, "earlyExpiryUnitMinutes": 14,
+              "sessionExposure": 8.15999999999999, "admissionPressure": 4.9
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 14 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-ordinary-past-boundary",
+      "why": "Ordinary work past the protected boundary is held with no retry.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 7 }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+          "sessionExposure": 3.3600000000000017, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 14 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-sensitive-to-buffer",
+      "why": "Work allowed the reserve fits up to the buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 9, "useReservedCapacity": true }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 11, "earlyExpiryUnitMinutes": 11,
+          "sessionExposure": 13.25999999999999, "admissionPressure": 10
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 11, "earlyExpiryUnitMinutes": 11,
+              "sessionExposure": 13.25999999999999, "admissionPressure": 10
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 9, "weeklyRemaining": 18 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-sensitive-past-buffer",
+      "why": "Work allowed the reserve still keeps the buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "useReservedCapacity": true }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+          "sessionExposure": 3.3600000000000017, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 9, "weeklyRemaining": 18 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-budget-reserve-holds",
+      "why": "The budget reserve holds ordinary work.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10080,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 5, "earlyExpiryUnitMinutes": 5, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-budget-reserve-sensitive",
+      "why": "Work allowed the reserve spends the budget reserve.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4, "useReservedCapacity": true }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 1.6,
+          "admissionPressure": 1.6
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 1.6,
+              "admissionPressure": 1.6
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 4 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-budget-reserve-buffer",
+      "why": "Work allowed the reserve keeps the budget buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 5, "useReservedCapacity": true }],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10080,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 5, "earlyExpiryUnitMinutes": 5, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 4 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-protected-units-expire",
+      "why": "Protected units that go unused are real expiry waste.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 10,
+            "weeklyRemaining": 10, "weeklyResetAt": 10, "weeklyReserve": 4
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 6 },
+          { "at": 1, "units": 1 },
+          { "at": 2, "units": 3, "useReservedCapacity": true }
+        ],
+        "planner": "exact"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1,
+          "sessionExposure": 0.24000000000000002, "admissionPressure": 11.7
+        },
+        "plan": ["a", null, "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1,
+              "sessionExposure": 0.24000000000000002, "admissionPressure": 11.7
+            },
+            "plan": ["a", null, "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 6 }],
+        "exploredStates": 3,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "exact-reset-restores-floor",
+      "why": "Resets restore the protected floor while delayed commitments still bind.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 2, "weeklyCapacity": 10,
+            "weeklyRemaining": 10, "weeklyResetAt": 2, "sessionReserve": 4, "weeklyReserve": 4
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 6, "spendAt": 4 },
+          { "at": 3, "units": 1 },
+          { "at": 3, "units": 4, "useReservedCapacity": true }
+        ],
+        "planner": "exact",
+        "horizon": 5
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 40,
+          "sessionExposure": 0.10266666666666667, "admissionPressure": 13.6
+        },
+        "plan": ["a", null, "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 40,
+              "sessionExposure": 0.10266666666666667, "admissionPressure": 13.6
+            },
+            "plan": ["a", null, "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 6 }],
+        "exploredStates": 3,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-expiry-makes-urgent",
+      "why": "A fixed expiration makes otherwise identical quota more urgent.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "later", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "z-expiring", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300,
+            "weeklyCapacity": 100, "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": "z-expiring",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["z-expiring"],
+        "candidates": [
+          {
+            "id": "later",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 1007198, "sessionExposure": 0.4,
+              "admissionPressure": 0.4
+            },
+            "plan": ["later"]
+          },
+          {
+            "id": "z-expiring",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 198, "earlyExpiryUnitMinutes": 987058,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["z-expiring"]
+          }
+        ],
+        "projectedHeadroom": [
+          { "id": "later", "sessionRemaining": 10, "weeklyRemaining": 100 },
+          { "id": "z-expiring", "sessionRemaining": 10, "weeklyRemaining": 100 }
+        ],
+        "exploredStates": 0,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-expiry-blocks-admission",
+      "why": "Expiration prevents admission even when resets fall at the deadline.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 10, "units": 2 }],
+        "planner": "beam",
+        "horizon": 20
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 1078,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 1078,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-reset-before-expiry",
+      "why": "A recurring reset before expiration still replenishes.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 5, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 5, "expiresAt": 20
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10 }, { "at": 5, "units": 10 }, { "at": 20, "units": 2 }],
+        "planner": "beam",
+        "horizon": 30
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 3330,
+          "sessionExposure": 0.6666666666666666, "admissionPressure": 20
+        },
+        "plan": ["a", "a", null],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 180, "earlyExpiryUnitMinutes": 3330,
+              "sessionExposure": 0.6666666666666666, "admissionPressure": 20
+            },
+            "plan": ["a", "a", null]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-ordinary-to-boundary",
+      "why": "Ordinary work fits up to the protected boundary.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 6 }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 14, "earlyExpiryUnitMinutes": 14,
+          "sessionExposure": 8.15999999999999, "admissionPressure": 4.9
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 14, "earlyExpiryUnitMinutes": 14,
+              "sessionExposure": 8.15999999999999, "admissionPressure": 4.9
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 14 }],
+        "exploredStates": 0,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-ordinary-past-boundary",
+      "why": "Ordinary work past the protected boundary is held with no retry.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 7 }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+          "sessionExposure": 3.3600000000000017, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 14 }],
+        "exploredStates": 1,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-sensitive-to-buffer",
+      "why": "Work allowed the reserve fits up to the buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 9, "useReservedCapacity": true }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 11, "earlyExpiryUnitMinutes": 11,
+          "sessionExposure": 13.25999999999999, "admissionPressure": 10
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 11, "earlyExpiryUnitMinutes": 11,
+              "sessionExposure": 13.25999999999999, "admissionPressure": 10
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 9, "weeklyRemaining": 18 }],
+        "exploredStates": 0,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-sensitive-past-buffer",
+      "why": "Work allowed the reserve still keeps the buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 20, "weeklyResetAt": 10080, "sessionBuffer": 1, "sessionReserve": 3, "weeklyBuffer": 2,
+            "weeklyReserve": 4
+          }
+        ],
+        "requests": [{ "at": 0, "units": 10, "useReservedCapacity": true }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 20, "earlyExpiryUnitMinutes": 20,
+          "sessionExposure": 3.3600000000000017, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 9, "weeklyRemaining": 18 }],
+        "exploredStates": 1,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-budget-reserve-holds",
+      "why": "The budget reserve holds ordinary work.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10080,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 5, "earlyExpiryUnitMinutes": 5, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 0 }],
+        "exploredStates": 1,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-budget-reserve-sensitive",
+      "why": "Work allowed the reserve spends the budget reserve.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 4, "useReservedCapacity": true }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 1.6,
+          "admissionPressure": 1.6
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 1.6,
+              "admissionPressure": 1.6
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 4 }],
+        "exploredStates": 0,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-budget-reserve-buffer",
+      "why": "Work allowed the reserve keeps the budget buffer.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 20,
+            "weeklyRemaining": 5, "weeklyResetAt": 10080, "weeklyReserve": 4, "weeklyBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 5, "useReservedCapacity": true }],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10080,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 5, "earlyExpiryUnitMinutes": 5, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 4 }],
+        "exploredStates": 1,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-protected-units-expire",
+      "why": "Protected units that go unused are real expiry waste.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 10,
+            "weeklyRemaining": 10, "weeklyResetAt": 10, "weeklyReserve": 4
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 6 },
+          { "at": 1, "units": 1 },
+          { "at": 2, "units": 3, "useReservedCapacity": true }
+        ],
+        "planner": "beam"
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 0.24,
+          "admissionPressure": 11.7
+        },
+        "plan": ["a", null, "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 1, "sessionExposure": 0.24,
+              "admissionPressure": 11.7
+            },
+            "plan": ["a", null, "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 6 }],
+        "exploredStates": 2,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "beam-reset-restores-floor",
+      "why": "Resets restore the protected floor while delayed commitments still bind.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 2, "weeklyCapacity": 10,
+            "weeklyRemaining": 10, "weeklyResetAt": 2, "sessionReserve": 4, "weeklyReserve": 4
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 6, "spendAt": 4 },
+          { "at": 3, "units": 1 },
+          { "at": 3, "units": 4, "useReservedCapacity": true }
+        ],
+        "planner": "beam",
+        "horizon": 5
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 40,
+          "sessionExposure": 0.10266666666666667, "admissionPressure": 13.6
+        },
+        "plan": ["a", null, "a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 1, "expiredWeeklyUnits": 10, "earlyExpiryUnitMinutes": 40,
+              "sessionExposure": 0.10266666666666667, "admissionPressure": 13.6
+            },
+            "plan": ["a", null, "a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 6, "weeklyRemaining": 6 }],
+        "exploredStates": 2,
+        "planner": "beam",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-includes-floor",
+      "why": "The retry time accounts for the protected floor in both renewed windows.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 2, "sessionResetAt": 3, "weeklyCapacity": 20,
+            "weeklyRemaining": 2, "weeklyResetAt": 5, "sessionReserve": 2, "weeklyReserve": 3
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 5,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 2, "earlyExpiryUnitMinutes": 2,
+          "sessionExposure": 0.06400000000000002, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": -1 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reserve-fills-window",
+      "why": "A reserve as large as the window leaves ordinary work no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionReserve": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-vs-expiry-9",
+      "why": "Expected spend must happen strictly before a fixed expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 9 }]
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-vs-expiry-10",
+      "why": "Expected spend must happen strictly before a fixed expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 10 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "spend-vs-expiry-11",
+      "why": "Expected spend must happen strictly before a fixed expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "spendAt": 11 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "expired-at-0",
+      "why": "An expired subscription has no headroom and no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 0
+          }
+        ],
+        "requests": [{ "at": 10, "units": 2 }],
+        "now": 10
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "expired-at-9",
+      "why": "An expired subscription has no headroom and no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 9
+          }
+        ],
+        "requests": [{ "at": 10, "units": 2 }],
+        "now": 10
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "expired-at-10",
+      "why": "An expired subscription has no headroom and no retry time.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 10, "units": 2 }],
+        "now": 10
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 200, "sessionExposure": 0,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 0 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-vs-expiry-9",
+      "why": "A retry can use only a reset strictly before expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 9
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 0.3,
+          "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-vs-expiry-10",
+      "why": "A retry can use only a reset strictly before expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 0.3333333333333333, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "retry-vs-expiry-11",
+      "why": "A retry can use only a reset strictly before expiration.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 0, "sessionResetAt": 10, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 11
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": {
+        "selectedId": null,
+        "reason": "no_capacity",
+        "retryAt": 10,
+        "score": {
+          "blockedRequests": 1, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100,
+          "sessionExposure": 0.3333333333333333, "admissionPressure": 0
+        },
+        "plan": [null],
+        "candidates": [],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 0, "weeklyRemaining": 100 }],
+        "exploredStates": 2,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "horizon-ends-at-expiry",
+      "why": "A horizon may end at an expiration before the next budget reset.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "horizon": 10
+      },
+      "want": {
+        "selectedId": "a",
+        "reason": "selected",
+        "retryAt": null,
+        "score": {
+          "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+          "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+        },
+        "plan": ["a"],
+        "candidates": [
+          {
+            "id": "a",
+            "score": {
+              "blockedRequests": 0, "expiredWeeklyUnits": 98, "earlyExpiryUnitMinutes": 98,
+              "sessionExposure": 0.013333333333333334, "admissionPressure": 0.4
+            },
+            "plan": ["a"]
+          }
+        ],
+        "projectedHeadroom": [{ "id": "a", "sessionRemaining": 10, "weeklyRemaining": 100 }],
+        "exploredStates": 1,
+        "planner": "exact",
+        "optimal": true
+      }
+    },
+    {
+      "name": "reject-negative-now",
+      "why": "The clock cannot be negative.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": -1, "units": 2 }],
+        "now": -1
+      },
+      "want": { "error": "now must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-past-reset",
+      "why": "A snapshot whose reset is already past needs a refresh.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": -1, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "sessionResetAt must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-reset-beyond-window",
+      "why": "A next reset further away than its window's length is invalid.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 301, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "next reset exceeds its window" }
+    },
+    {
+      "name": "reject-duplicate-ids",
+      "why": "Subscription ids must be unique.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "subscription ids must be unique" }
+    },
+    {
+      "name": "reject-negative-remaining",
+      "why": "A negative remaining is rejected as a raw snapshot.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": -1, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "weeklyRemaining must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-remaining-over-capacity",
+      "why": "A remaining above capacity is rejected.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 101, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "remaining exceeds capacity" }
+    },
+    {
+      "name": "reject-zero-capacity",
+      "why": "A window needs a positive capacity.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 0, "sessionRemaining": 0, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "sessionCapacity must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-capacity-bound",
+      "why": "Capacities above one million units exceed the model's numeric bound.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 1000001,
+            "weeklyRemaining": 0, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "capacity exceeds the theory model's numeric bound" }
+    },
+    {
+      "name": "reject-buffer-at-capacity",
+      "why": "A buffer must stay below capacity.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionBuffer": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "buffer must be below capacity" }
+    },
+    {
+      "name": "reject-negative-reserve",
+      "why": "A reserve cannot be negative.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionReserve": -1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "sessionReserve must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-reserve-and-buffer",
+      "why": "Reserve and buffer together cannot exceed capacity.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "sessionReserve": 10, "sessionBuffer": 1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "reserve and buffer exceed capacity" }
+    },
+    {
+      "name": "reject-negative-expiry",
+      "why": "An expiration is a minute on the clock.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": -1
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "expiresAt must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-unbounded-outage",
+      "why": "An outage longer than the budget window is rejected.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "availableAt": 9007199254740991
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }]
+      },
+      "want": { "error": "outage exceeds the theory horizon" }
+    },
+    {
+      "name": "reject-zero-units",
+      "why": "A zero-cost request is rejected.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 0 }]
+      },
+      "want": { "error": "request.units must be a safe integer >= 1" }
+    },
+    {
+      "name": "reject-no-requests",
+      "why": "At least one request is required.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": []
+      },
+      "want": { "error": "provide 1..100 requests" }
+    },
+    {
+      "name": "reject-too-many-requests",
+      "why": "At most 100 requests are planned.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 },
+          { "at": 0, "units": 1 }
+        ]
+      },
+      "want": { "error": "provide 1..100 requests" }
+    },
+    {
+      "name": "reject-first-not-now",
+      "why": "The first request is the current one and arrives now.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 5, "units": 2 }]
+      },
+      "want": { "error": "the current request must arrive now" }
+    },
+    {
+      "name": "reject-out-of-order",
+      "why": "Forecast requests must be in time order.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 10, "units": 2 }, { "at": 5, "units": 2 }]
+      },
+      "want": { "error": "request.at must be a safe integer >= 10" }
+    },
+    {
+      "name": "reject-request-at-horizon",
+      "why": "A request must arrive before the horizon.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 10080, "units": 2 }]
+      },
+      "want": { "error": "request must arrive before the horizon" }
+    },
+    {
+      "name": "reject-spend-before-admission",
+      "why": "Expected spend cannot precede admission.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1, "spendAt": -1 }]
+      },
+      "want": { "error": "request.spendAt must be a safe integer >= 0" }
+    },
+    {
+      "name": "reject-spend-beyond-week",
+      "why": "Expected spend cannot be more than one budget window away.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1, "spendAt": 10081 }]
+      },
+      "want": { "error": "expected spend exceeds one week" }
+    },
+    {
+      "name": "reject-unknown-allowed-id",
+      "why": "Allowed ids must name known subscriptions.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2, "allowedIds": ["missing"] }]
+      },
+      "want": { "error": "unknown allowed subscription: missing" }
+    },
+    {
+      "name": "reject-horizon-hides-reset",
+      "why": "The horizon must cover each subscription's next budget reset.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "horizon": 60
+      },
+      "want": { "error": "horizon must cover each subscription's next weekly reset or expiration" }
+    },
+    {
+      "name": "reject-horizon-before-expiry",
+      "why": "The horizon must reach at least an expiration that precedes the reset.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080, "expiresAt": 10
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "horizon": 9
+      },
+      "want": { "error": "horizon must cover each subscription's next weekly reset or expiration" }
+    },
+    {
+      "name": "reject-horizon-beyond-week",
+      "why": "The horizon cannot exceed one budget window.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "horizon": 10081
+      },
+      "want": { "error": "horizon cannot exceed one week" }
+    },
+    {
+      "name": "reject-search-budget",
+      "why": "Too small a search budget fails explicitly.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          },
+          {
+            "id": "b", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }, { "at": 0, "units": 2 }],
+        "maxStates": 1
+      },
+      "want": { "error": "theoretical search limit exceeded; shorten the forecast or use planner: beam" }
+    },
+    {
+      "name": "reject-unknown-planner",
+      "why": "Only the exact and beam planners exist.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "planner": "random"
+      },
+      "want": { "error": "unknown planner" }
+    },
+    {
+      "name": "reject-wide-beam",
+      "why": "The beam width is at most 256.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 1 }],
+        "beamWidth": 257
+      },
+      "want": { "error": "beamWidth cannot exceed 256" }
+    },
+    {
+      "name": "reject-foreign-reservation",
+      "why": "A ledger reservation must name a known subscription.",
+      "input": {
+        "subscriptions": [
+          {
+            "id": "a", "sessionCapacity": 10, "sessionRemaining": 10, "sessionResetAt": 300, "weeklyCapacity": 100,
+            "weeklyRemaining": 100, "weeklyResetAt": 10080
+          }
+        ],
+        "requests": [{ "at": 0, "units": 2 }],
+        "ledger": {
+          "agents": [{ "id": "x", "subscriptionId": "b", "estimatedUnits": 2, "futureUnits": 2, "completed": false }],
+          "charges": []
+        }
+      },
+      "want": { "error": "reservation for unknown subscription: b" }
+    }
+  ]
+}

@@ -245,17 +245,23 @@ func (l Ledger) Reserve(id, subscriptionID string, estimatedUnits int) (Ledger, 
 func (l Ledger) RecordSpend(c Charge) (Ledger, error)
 func (l Ledger) ReviseFutureSpend(agentID string, futureUnits int) (Ledger, error)
 func (l Ledger) Complete(agentID string) (Ledger, error)
-func (l Ledger) Acknowledge(burst, budget []string) Ledger
+func (l Ledger) Acknowledge(burst, budget []string) (Ledger, error)
 func (l Ledger) ProjectedSpend(s Subscription) (future, burst, budget int)
-func NewState(subs []Subscription, ledger Ledger, observedAt Minute) State
+func NewState(subs []Subscription, ledger Ledger, observedAt Minute) (State, error)
 func Allocate(s State, a Allocation) (Result, error)
 func ApplySnapshot(s State, snap Snapshot) (State, error)
-func EstimateUnits(history []int, o EstimateOptions) Estimate
+func EstimateUnits(history []int, o EstimateOptions) (Estimate, error)
 ```
 
 The JavaScript planner names its two windows session and weekly and fixes their lengths. The Go
 port names them by kind (`Burst`, `Budget`) and takes each window's `Length` as input. The fixtures
 carry the lengths, and the Go fixture runner maps the JavaScript field names.
+
+`Score.BurstExposure` and `Score.AdmissionPressure` are `float64`: both are fractional sums, and
+`CompareScores` treats differences within 1e-9 as ties. `Subscription.ExpiresAt` and
+`EstimateOptions.Quantile` are pointers, because minute 0 and quantile 0 are valid values. The
+other zero fields of `Input`, `Request` and `EstimateOptions` take the defaults. `Acknowledge`,
+`NewState` and `EstimateUnits` return errors for the inputs the reference rejects.
 
 ## What stays private
 
@@ -327,8 +333,8 @@ node uses lands that change as its own small PR first, owned by the package's no
 | N8 | `supply/poll` | `supply/poll/*.go` | N0 |
 | N9 | `supply` reset offers | `supply/resets*.go` | N1 |
 | N10 | JS fixture generation for planner, ledger, allocation and cost | `conformance/plan/`, `tests/fixtures.test.mjs` | N0 |
-| N11 | `demand/plan` ledger, allocation and cost | `demand/plan/{ledger,allocate,cost}*.go` | N10 |
-| N12 | `demand/plan` exact and beam planner | `demand/plan/{planner,score}*.go` | N11 |
+| N11 | `demand/plan` ledger, allocation, cost, and the exact and beam planner that `Allocate` calls | `demand/plan/*.go` | N10 |
+| N12 | Merged into N11, because allocation cannot pass its fixtures without the planner | none | N11 |
 | N13 | `demand`: rank, switching, admission, selector, fallback | `demand/*.go` | N1 |
 | N14 | `headroom` becomes a facade over `quota`, `demand` and `supply` | `headroom/*.go` | N1, N9, N13 |
 | N15 | `cmd/headroom` and `cmd/headroom-replay` | `cmd/` | N1, N12, N13 |
