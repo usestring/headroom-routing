@@ -204,3 +204,18 @@ func TestSpanUse(t *testing.T) {
 		t.Fatalf("runs of 5 across a gap: %v, want one from hour 0", runs)
 	}
 }
+
+func TestOwnerSplitNeedsPairedHours(t *testing.T) {
+	use := []float64{0.01, 0.02, 0.03}
+	for _, served := range [][]float64{nil, {1, 2}, {1, 2, 3, 4}} {
+		if owner, kappa, ok := OwnerUsage(use, served); ok || owner != nil || !math.IsNaN(kappa) {
+			t.Fatalf("%d served hours for %d used: %v %v %v", len(served), len(use), owner, kappa, ok)
+		}
+		if SplitTrusted(use, served) {
+			t.Fatalf("%d served hours for %d used: trusted", len(served), len(use))
+		}
+	}
+	if _, _, ok := OwnerUsage(use, []float64{0, 0, 0}); !ok {
+		t.Fatal("paired hours never served are all the owner's")
+	}
+}

@@ -117,8 +117,12 @@ const minOwnerHours = 24
 // with an intercept (the intercept is the owner's mean use). An account the
 // supplier never served is all owner use. With too few hours of traffic to
 // fit kappa, the hours with traffic are dropped (NaN) and the rest are the
-// owner's; kappa is then NaN. ok is false only when that leaves nothing.
+// owner's; kappa is then NaN. ok is false when that leaves nothing, or when
+// use and served differ in length: they pair hour for hour.
 func OwnerUsage(use, served []float64) (owner []float64, kappa float64, ok bool) {
+	if len(use) != len(served) {
+		return nil, math.NaN(), false
+	}
 	f := fitOwner(use, served)
 	owner = make([]float64, len(use))
 	if f.busy == 0 {
@@ -198,8 +202,12 @@ const minSplitT = 2
 // unit is not clearly above zero: a slope at or below zero, which OwnerUsage
 // clamps to a cost of 0 and so counts every served hour as all the owner's,
 // or one whose t-statistic is under minSplitT. An account the supplier never
-// served needs no split, so it is trusted.
+// served needs no split, so it is trusted. Series of different lengths do
+// not pair hour for hour and are never trusted.
 func SplitTrusted(use, served []float64) bool {
+	if len(use) != len(served) {
+		return false
+	}
 	f := fitOwner(use, served)
 	if f.busy == 0 {
 		return true
