@@ -19,16 +19,13 @@ type Table struct {
 // (case, a version suffix, decorations); nil uses ids as given. A model no
 // entry matches is priced at Unpriced: floor raised to the highest rate in
 // rates in every category, with its priority rates at least the highest
-// priority or long rate the floor or any entry sets and at least t.PriorityMultiple times
-// its own base rates. Unpriced has no long threshold, since it already
-// charges the long rates.
+// priority or long rate the floor or any entry sets, and at least
+// t.PriorityMultiple times its own base rates. Unpriced has no long
+// threshold, since its priority rates already cover the long ones.
 func NewTable(rates map[string]Rate, floor Rate, t Terms, normalize func(string) string) Table {
 	table := make(map[string]Rate, len(rates))
 	for k, v := range rates {
 		table[k] = v
-	}
-	if normalize == nil {
-		normalize = func(s string) string { return s }
 	}
 	return Table{rates: table, unpriced: unpriced(table, floor, t), normalize: normalize}
 }
@@ -39,19 +36,16 @@ func unpriced(table map[string]Rate, floor Rate, t Terms) Rate {
 	pin := math.Max(floor.PriorityInput, floor.LongInput)
 	pout := math.Max(floor.PriorityOutput, floor.LongOutput)
 	for _, r := range table {
-		u = Rate{
-			Input: math.Max(u.Input, r.Input), Output: math.Max(u.Output, r.Output),
-			WriteShort: math.Max(u.WriteShort, r.WriteShort), WriteLong: math.Max(u.WriteLong, r.WriteLong),
-			CacheRead: math.Max(u.CacheRead, r.CacheRead),
-		}
+		u.Input, u.Output = math.Max(u.Input, r.Input), math.Max(u.Output, r.Output)
+		u.WriteShort, u.WriteLong = math.Max(u.WriteShort, r.WriteShort), math.Max(u.WriteLong, r.WriteLong)
+		u.CacheRead = math.Max(u.CacheRead, r.CacheRead)
+		// A long rate counts toward the priority floor: Unpriced has no
+		// threshold, so its priority rates are what covers a long prompt.
+		pin = math.Max(pin, math.Max(r.PriorityInput, r.LongInput))
+		pout = math.Max(pout, math.Max(r.PriorityOutput, r.LongOutput))
 	}
-	u.PriorityInput, u.PriorityOutput = pin, pout
-	for _, r := range table {
-		u.PriorityInput = math.Max(u.PriorityInput, math.Max(r.PriorityInput, r.LongInput))
-		u.PriorityOutput = math.Max(u.PriorityOutput, math.Max(r.PriorityOutput, r.LongOutput))
-	}
-	u.PriorityInput = math.Max(u.PriorityInput, t.PriorityMultiple*u.Input)
-	u.PriorityOutput = math.Max(u.PriorityOutput, t.PriorityMultiple*u.Output)
+	u.PriorityInput = math.Max(pin, t.PriorityMultiple*u.Input)
+	u.PriorityOutput = math.Max(pout, t.PriorityMultiple*u.Output)
 	return u
 }
 
@@ -67,7 +61,10 @@ func (t Table) Lookup(model string) (r Rate, known bool) {
 
 // match returns the table id that prices model, if any.
 func (t Table) match(model string) (id string, ok bool) {
-	m := t.normalize(model)
+	m := model
+	if t.normalize != nil {
+		m = t.normalize(model)
+	}
 	if _, ok := t.rates[m]; ok {
 		return m, true
 	}

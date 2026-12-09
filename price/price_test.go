@@ -170,6 +170,12 @@ func TestUnpriced(t *testing.T) {
 	}
 }
 
+func TestZeroTable(t *testing.T) {
+	if r, known := (Table{}).Lookup("m"); known || r != (Rate{}) {
+		t.Fatalf("zero Table: got %+v, %v", r, known)
+	}
+}
+
 func TestTableCopiesRates(t *testing.T) {
 	rates := map[string]Rate{"m": plain}
 	table := NewTable(rates, Rate{}, Terms{}, nil)
