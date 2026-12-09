@@ -1,4 +1,4 @@
-// Package route is the client half of the module: how a producer of agent
+// Package demand is the client half of the module: how a producer of agent
 // work chooses where to send each unit of it, among the destinations it can
 // reach. A destination is a supplier's pool, an account the client holds
 // itself, or a pay-per-use key.
@@ -22,4 +22,4 @@
 //
 // Rank and Urgency order accounts by the quota closest to being lost; the
 // conformance fixtures pin that order.
-package route
+package demand

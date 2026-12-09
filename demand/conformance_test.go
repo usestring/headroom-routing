@@ -1,4 +1,4 @@
-package route_test
+package demand_test
 
 import (
 	"encoding/json"
@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/usestring/headroom-routing/demand"
 	"github.com/usestring/headroom-routing/quota"
-	"github.com/usestring/headroom-routing/route"
 )
 
 // The conformance fixtures pin the order usable accounts are chosen in. This
 // runner assesses each fixture account with quota.Assess, as the quota runner
-// does, and checks route.Rank against want.rank. See ../conformance/README.md.
+// does, and checks demand.Rank against want.rank. See ../conformance/README.md.
 
 type caseWindow struct {
 	UsedPercent *float64 `json:"usedPercent"`
@@ -58,7 +58,7 @@ func TestConformanceRank(t *testing.T) {
 	ranked := 0
 	for _, tc := range cases {
 		if tc.Want.Rank == nil || slices.ContainsFunc(known, func(d divergence) bool {
-			return d.Case == tc.Name && d.Field == "rank" && (d.Impl == "quota" || d.Impl == "route")
+			return d.Case == tc.Name && d.Field == "rank" && (d.Impl == "quota" || d.Impl == "demand")
 		}) {
 			continue
 		}
@@ -69,7 +69,7 @@ func TestConformanceRank(t *testing.T) {
 			for i, a := range tc.Accounts {
 				standings[i] = quota.Assess(readingOf(t, a, now), now, policy)
 			}
-			if got := route.Rank(standings, now); !slices.Equal(got, *tc.Want.Rank) {
+			if got := demand.Rank(standings, now); !slices.Equal(got, *tc.Want.Rank) {
 				t.Errorf("rank %v, fixture says %v", got, *tc.Want.Rank)
 			}
 		})

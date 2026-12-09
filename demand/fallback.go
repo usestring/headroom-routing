@@ -1,4 +1,4 @@
-package route
+package demand
 
 // CanFallback is whether an attempt that ended in a may move on to stage.
 // Only a failure of the credential moves on: a rate limit or a refusal is a

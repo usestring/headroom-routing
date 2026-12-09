@@ -2,7 +2,7 @@
 // window, an account's reading, the policy that
 // decides whether a reading may authorize work, and the standing that policy
 // produces. It also defines what a supplier publishes to the clients that
-// route work to it (PoolReport, ConsumerBudget), so the supply and route
+// route work to it (PoolReport, ConsumerBudget), so the supply and demand
 // packages never import each other.
 //
 // The package parses no upstream's format. Callers translate whatever their
