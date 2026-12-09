@@ -1,0 +1,203 @@
+[
+  {
+    "name": "earliest unused offer with a usable scope",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 36}}}
+    ],
+    "offers": [
+      {"id": "later", "account": "primary", "hours": 240},
+      {"id": "expired", "account": "primary", "hours": 0},
+      {"id": "redeemed", "account": "primary", "hours": 1, "redeemedHours": -1},
+      {"id": "wrong-scope", "account": "alternate", "hours": 2, "windows": ["model"]},
+      {"id": "winner", "account": "alternate", "hours": 3}
+    ],
+    "want": {"id": "winner", "reason": "exhausted"}
+  },
+  {
+    "name": "ties use offer ID",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "z-first-input", "account": "primary", "hours": 3},
+      {"id": "a-first-id", "account": "primary", "hours": 3}
+    ],
+    "want": {"id": "a-first-id", "reason": "exhausted"}
+  },
+  {
+    "name": "exhausted account refills after its offer expires",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ],
+    "want": {"id": "reset", "reason": "adds_capacity"}
+  },
+  {
+    "name": "offer stays valid through exhausted account refill",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 60}
+    ]
+  },
+  {
+    "name": "unknown alternatives prevent confirmed exhaustion",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}},
+      {"id": "alternate", "windows": {}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 61}
+    ]
+  },
+  {
+    "name": "a partly stale alternative at its limit cannot confirm exhaustion",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": -1}, "budget": {"used": 1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ],
+    "want": {"id": "reset", "reason": "adds_capacity"}
+  },
+  {
+    "name": "stale offer reading cannot establish exhaustion",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}, "observedHours": -1}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ]
+  },
+  {
+    "name": "passed reset needs a fresh reading",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": -1}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ]
+  },
+  {
+    "name": "a reading missing a required window cannot establish exhaustion",
+    "accounts": [
+      {"id": "primary", "windows": {"budget": {"used": 1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ]
+  },
+  {
+    "name": "a spent model window prevents a partial reset from reopening the route",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}, "model": {"used": 1, "reset": 72}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24, "windows": ["budget"]}
+    ]
+  },
+  {
+    "name": "final period offer bridges projected exhaustion to refill",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.72, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ],
+    "want": {"id": "reset", "reason": "adds_capacity"}
+  },
+  {
+    "name": "offer is still valid when ordinary quota is projected to run out",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.72, "reset": 60}}},
+      {"id": "alternate", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "wait", "account": "primary", "hours": 48}
+    ]
+  },
+  {
+    "name": "offer misses tied budget bottlenecks",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.72, "reset": 60}, "model": {"used": 0.72, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24, "windows": ["budget"]}
+    ]
+  },
+  {
+    "name": "offer clears tied budget bottlenecks",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.72, "reset": 60}, "model": {"used": 0.72, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24, "windows": ["budget", "model"]}
+    ],
+    "want": {"id": "reset", "reason": "adds_capacity"}
+  },
+  {
+    "name": "forecast has no gap before refill",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.2, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "reset", "account": "primary", "hours": 24}
+    ]
+  },
+  {
+    "name": "an offer may require more than a share used in a window it clears",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.2, "reset": 144}}}
+    ],
+    "offers": [
+      {"id": "budget", "account": "primary", "hours": 72, "windows": ["budget"], "minUsed": 0.2}
+    ]
+  },
+  {
+    "name": "an offer may be redeemed once a window it clears passes its minimum",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 0.21, "reset": 144}}}
+    ],
+    "offers": [
+      {"id": "budget", "account": "primary", "hours": 72, "windows": ["budget"], "minUsed": 0.2}
+    ],
+    "want": {"id": "budget", "reason": "adds_capacity"}
+  },
+  {
+    "name": "a minimum on a window the offer does not clear does not count",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.5, "reset": 3}, "budget": {"used": 0.2, "reset": 144}}}
+    ],
+    "offers": [
+      {"id": "budget", "account": "primary", "hours": 72, "windows": ["budget"], "minUsed": 0.2}
+    ]
+  },
+  {
+    "name": "a budget reset leaves a spent burst window closed",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 1, "reset": 1}, "budget": {"used": 0.21, "reset": 144}}}
+    ],
+    "offers": [
+      {"id": "budget", "account": "primary", "hours": 72, "windows": ["budget"], "minUsed": 0.2}
+    ]
+  },
+  {
+    "name": "an offer for an account the caller cannot route to is skipped",
+    "accounts": [
+      {"id": "primary", "windows": {"burst": {"used": 0.2, "reset": 3}, "budget": {"used": 1, "reset": 60}}}
+    ],
+    "offers": [
+      {"id": "elsewhere", "account": "other", "hours": 1},
+      {"id": "reset", "account": "primary", "hours": 24}
+    ],
+    "want": {"id": "reset", "reason": "exhausted"}
+  }
+]
