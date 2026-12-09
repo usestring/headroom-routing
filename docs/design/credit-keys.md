@@ -210,9 +210,21 @@ type Prices struct {
 }
 func (r Rate) Prices(u Usage, t Terms) Prices
 func Cost(p Prices, u Usage, t Terms) float64
-func NewTable(rates map[string]Rate, floor Rate, normalize func(string) string) Table
+func (u Usage) Empty() bool
+func NewTable(rates map[string]Rate, floor Rate, t Terms, normalize func(string) string) Table
 func (t Table) Lookup(model string) (r Rate, known bool)
+func (t Table) Unpriced() Rate
 ```
+
+`NewTable` takes the `Terms` because the unpriced rate's priority rates are at least the priority
+multiple of its base rates. `Unpriced` is the floor raised to the highest rate in the table in every
+category; its priority rates are also at least the highest priority or long rate the floor or any
+entry sets, and it has no long threshold. Every table id also prices the longer ids it prefixes at
+a `-`; there is no exact-only entry.
+
+Zero values are neutral. A `PriorityMultiple` of 0 prices priority as normal serving, since priority
+never costs less than normal. A `RegionalMultiple` of 0 or less leaves prices unchanged. A nil
+`normalize`, and a zero `Table`, use model ids as given.
 
 ### supply/credit
 
@@ -304,7 +316,7 @@ C nodes follow the N nodes of the consolidation. Each is one PR and owns its fil
 | C5 | `demand` paid stages, budget gate and prepaid keys | `demand/{fallback,selector,demand}*.go` | C0 |
 | C6 | `quota.PoolReport` credit section | `quota/advert.go` | C0 |
 | C7 | Price-aware placement option | `supply/place/{place,placer,pace}*.go` | C4 |
-| C8 | The proxy imports `price` and `supply/credit` with a side-by-side check, in the proxy-import stack | proxy repository | C1, C2, C3, C4 |
+| C8 | The proxy imports `price` and `supply/credit` with a side-by-side check, in the proxy-import stack. Its override-only model ids match exactly, which `price.Table` cannot express: the proxy keeps that layering, or `price` gains exact-only entries first | proxy repository | C1, C2, C3, C4 |
 | C9 | Clients: the harness and the build service order paid stages through `demand`, and Gate Inbox reads the credit section | private repositories | C5, C6 |
 | C10 | Next minor tag | none (release) | C1 to C7 |
 
