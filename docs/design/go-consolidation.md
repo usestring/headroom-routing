@@ -240,13 +240,21 @@ func FitWindowValue(blocks []CostBlock, prior []float64, draws int, seed uint64)
 ### supply/budget
 
 ```go
+func AccountWindows(spend, perWindow []float64) float64
 func Used(h Hourly, span time.Duration, now time.Time) float64
 func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool
-func Admit(c Caps, used map[string]float64, newSession bool, use func(span time.Duration) []float64) Admission
+func Admit(c Caps, h Hourly, now time.Time, newSession bool) Admission
+func (p Policy) For(names ...string) Caps
+func (p Policy) ForLabel(label string, labelOf func(name string) string) Caps
 func ExpiringSpare(lots []Lot, rate float64, s Spare) (spare, binding float64)
 func WaterFill(spare float64, drawn []float64) (level float64)
 func Refresh(prev Release, lots []Lot, rate float64, drawn []float64, s Spare) Release
 ```
+
+`Admit` takes the consumer's hourly use and `now`, since the time until use falls back under a
+cap depends on where `now` sits in its hour. A `Policy` holds the default caps and per-consumer
+overrides by name; `ForLabel` finds an override written by name for a consumer known only by a
+label made from it. The module ships no caps.
 
 ### supply/poll
 
