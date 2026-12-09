@@ -16,6 +16,4 @@
 // proportion to the risk the owner runs short, and never stops lending. An
 // account whose spent window would be billed as overage leaves the candidates
 // unless the caller allows a daily number of billed requests.
-//
-// Status: types only. See docs/design/go-consolidation.md.
 package reserve

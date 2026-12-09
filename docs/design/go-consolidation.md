@@ -87,7 +87,7 @@ github.com/usestring/headroom-routing
 Rules:
 
 - One module, one version. `supply/...` and `demand/...` import `quota` and never each other.
-  `supply/forecast` imports nothing from the module. `quota` imports only the standard library.
+  `supply/forecast` imports nothing from the module; `supply/reserve` imports it for the owner fits. `quota` imports only the standard library.
 - The module has no third-party dependencies.
 - No package reads a clock, a network, a file or an environment variable. Callers pass `now`.
   Randomness comes in as an interface or a seed.
@@ -167,15 +167,36 @@ caller's.
 func DefaultPolicy() Policy
 func (p Policy) Keep(l Levels, until time.Duration, ownerNeed float64) (long, short float64)
 func Evaluate(p Policy, in Input, now time.Time) Verdict
-func OwnerScale(s Slowdown, rate, longPerShort float64, roomLong, untilShort, roomShort float64) (need, scale float64)
-func OutsideUse(deltas, served []float64, kappa float64) float64
-func (b BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func OwnerScale(s Slowdown, rate, longPerShort, untilLong, roomLong, untilShort, roomShort float64) (need, scale float64)
+func OutsideUse(samples []Sample, from time.Time, kappa float64) float64
+func FitOwner(long, short []forecast.Reading, served []float64) (kappa, rho float64)
+func (o *OwnerPace) Spend(units float64)
+func (o *OwnerPace) Unknown()
+func (o *OwnerPace) Read(at time.Time, u float64, reset time.Time, kappa float64, s Slowdown)
+func (o *OwnerPace) Rate(s Slowdown, now time.Time) float64
+func (b *BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
+func (b *BufferState) Serve(class string, buf Buffer, now time.Time)
+func (b *BufferState) AddTokens(class string, n int64)
+func (b *BufferState) End()
+func (b *BufferState) Active(buf Buffer, now time.Time) bool
 ```
+
+`Evaluate` takes what a caller's runtime resolves as inputs: the owner's lose-it need, the
+forecast-mode floor needs with their basis, the owner's pace, the long-per-short ratio, an estimate
+for a short window the reading leaves out, and the overage requests billed today against the
+account's daily allowance. `Input.Protected` and `Input.Unsteered` carry the group's protection
+and whether it routes without readings, because the overage guard applies to every account. The
+verdict adds `LongTarget` and `ShortTarget` beside the ceilings, since the owner slowdown moves
+only the targets. A buffer activation's rest starts when its expiry is first seen, so
+`BufferState` is updated in place by its methods and by `Evaluate` through `Input.Buffer`.
+`Policy.Keep` is the lending rule `forecast.Lend.Keep` also applies; `supply/forecast` imports
+nothing from the module, so N3 keeps its own copy of it.
 
 ### supply/forecast
 
 Ported from the proxy with its exported names, plus these generalizations: groups become pools,
-model families become caller-indexed cost classes, and the embedded weekly prior is removed.
+model families become caller-indexed cost classes, the embedded weekly prior is removed, and the
+owner baseline takes the use rate assumed for a pool with no history as `prior`.
 
 ```go
 func DefaultModels() []Model
@@ -190,7 +211,7 @@ func LastReset(rs []Reading) int
 func OwnerUsage(use, served []float64) (owner []float64, kappa float64, ok bool)
 func SplitTrusted(use, served []float64) bool
 func WithoutCaps(rs []Reading) []Reading
-func FitOwnerBaseline(series []OwnerSeries) *OwnerBaseline
+func FitOwnerBaseline(series []OwnerSeries, prior float64) *OwnerBaseline
 func (b *OwnerBaseline) Need(k int, from time.Time, hours, q float64) float64
 func Simulate(use func(hours float64) float64, accts []Account, horizon int) Outcome
 func RefusalStart(now, until time.Time, accts []ServeAccount, demand float64) (time.Time, bool)
