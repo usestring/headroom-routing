@@ -87,7 +87,7 @@ github.com/usestring/headroom-routing
 Rules:
 
 - One module, one version. `supply/...` and `demand/...` import `quota` and never each other.
-  `supply/forecast` imports nothing from the module. `quota` imports only the standard library.
+  `supply/forecast` imports nothing from the module; `supply/reserve` imports it for the owner fits. `quota` imports only the standard library.
 - The module has no third-party dependencies.
 - No package reads a clock, a network, a file or an environment variable. Callers pass `now`.
   Randomness comes in as an interface or a seed.
@@ -169,7 +169,11 @@ func (p Policy) Keep(l Levels, until time.Duration, ownerNeed float64) (long, sh
 func Evaluate(p Policy, in Input, now time.Time) Verdict
 func OwnerScale(s Slowdown, rate, longPerShort, untilLong, roomLong, untilShort, roomShort float64) (need, scale float64)
 func OutsideUse(samples []Sample, from time.Time, kappa float64) float64
-func LongPerShort(long, short []float64) (rho float64, ok bool)
+func FitOwner(long, short []forecast.Reading, served []float64) (kappa, rho float64)
+func (o *OwnerPace) Spend(units float64)
+func (o *OwnerPace) Unknown()
+func (o *OwnerPace) Read(at time.Time, u float64, reset time.Time, kappa float64, s Slowdown)
+func (o *OwnerPace) Rate(s Slowdown, now time.Time) float64
 func (b *BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
 func (b *BufferState) Serve(class string, buf Buffer, now time.Time)
 func (b *BufferState) AddTokens(class string, n int64)

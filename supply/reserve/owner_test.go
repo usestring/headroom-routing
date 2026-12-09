@@ -164,24 +164,3 @@ func TestOwnerScale(t *testing.T) {
 		t.Fatalf("no pace and no room: scale %v", sc)
 	}
 }
-
-func TestLongPerShort(t *testing.T) {
-	nan := math.NaN()
-	for _, c := range []struct {
-		name        string
-		long, short []float64
-		rho         float64
-		ok          bool
-	}{
-		{"one full short window", []float64{0.05, 0.05, 0.03}, []float64{0.5, 0.3, 0.2}, 0.13, true},
-		{"unread hours are left out", []float64{0.05, nan, 0.08, 0.02}, []float64{0.6, 0.5, nan, 0.4}, 0.07, true},
-		{"too little short use", []float64{0.05, 0.05}, []float64{0.5, 0.4}, nan, false},
-		{"no long use", []float64{0, 0}, []float64{0.6, 0.6}, nan, false},
-		{"unequal lengths", []float64{0.1}, []float64{1, 5}, 0.1, true},
-	} {
-		rho, ok := LongPerShort(c.long, c.short)
-		if ok != c.ok || ok && !near(rho, c.rho) || !ok && !math.IsNaN(rho) {
-			t.Fatalf("%s: %v %v", c.name, rho, ok)
-		}
-	}
-}

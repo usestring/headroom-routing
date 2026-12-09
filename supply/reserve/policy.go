@@ -15,7 +15,7 @@ func DefaultPolicy() Policy {
 		LoseIt:       LoseIt{Margin: 0.05},
 		Buffer:       Buffer{Expiry: time.Hour, Rest: time.Hour},
 		Slowdown: Slowdown{Mode: SlowdownOff, Window: time.Hour, Quiet: time.Hour,
-			Horizon: 5 * time.Hour, MinScale: 0.25},
+			Horizon: 5 * time.Hour, MinScale: 0.25, Rounding: 0.01},
 		Floors: FloorModes{Reserve: FloorFixed, Buffer: FloorFixed, Short: FloorFixed,
 			Quantile: 0.9, Margin: 0.05, MaxShift: 0.2},
 	}

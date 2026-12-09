@@ -30,7 +30,7 @@ import (
 //
 // where room is the long window left above what lose-it keeps and room5 the
 // short window left above lose-it's short floor, while that floor applies. ρ
-// is the long window's use per unit of the short window's (LongPerShort). A
+// is the long window's use per unit of the short window's (FitOwner). A
 // pace says what the next few hours hold, not the days to a long reset: past
 // Horizon the owner's forecast need, already kept, covers them. Lose-it then
 // steers the account to
@@ -70,6 +70,9 @@ type Sample struct {
 	// Gaps counts, cumulatively, spans whose served units are not all known:
 	// a pair of samples with a gap between them says nothing.
 	Gaps int
+	// Rate is the owner's pace over Slowdown.Window to this sample, set by
+	// OwnerPace.Read; OutsideUse ignores it.
+	Rate float64
 }
 
 // OutsideUse is the rise of the samples ending after from that the caller's
@@ -146,21 +149,4 @@ func OwnerScale(s Slowdown, rate, longPerShort, untilLong, roomLong, untilShort,
 		risk = 0
 	}
 	return need, min(max(1-risk, s.MinScale), 1)
-}
-
-// LongPerShort is ρ, the long window's use per unit of the short window's,
-// from an account's hourly increments of each (NaN for an hour not read;
-// the short one without the hours it sat at a cap). ok is false until the
-// hours read in both sum to one full short window.
-func LongPerShort(long, short []float64) (rho float64, ok bool) {
-	var sl, ss float64
-	for i := range min(len(long), len(short)) {
-		if !math.IsNaN(long[i]) && !math.IsNaN(short[i]) {
-			sl, ss = sl+long[i], ss+short[i]
-		}
-	}
-	if ss >= minRhoUse && sl > 0 {
-		return sl / ss, true
-	}
-	return math.NaN(), false
 }

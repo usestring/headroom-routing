@@ -76,9 +76,12 @@ type Slowdown struct {
 	Mode SlowdownMode
 	// Window is the trailing span owner use is measured over, Quiet how long
 	// a pace holds without a newer reading, and Horizon how far ahead a pace
-	// is projected in the long window. Window and Quiet are for the caller
-	// that measures the pace (OutsideUse).
+	// is projected in the long window. Window and Quiet set how OwnerPace
+	// measures the pace.
 	Window, Quiet, Horizon time.Duration
+	// Rounding is the outside use one reading's rounding can show with no
+	// owner at work; OwnerPace takes it off each pace.
+	Rounding float64
 	// MinScale is the least share of lending kept, above 0 so lose-it never
 	// stops lending.
 	MinScale float64
@@ -184,13 +187,11 @@ type Input struct {
 	// OwnerNeed is the owner's forecast use to the long reset as a share of
 	// the window, for lose-it; negative when no forecast has been built.
 	OwnerNeed float64
-	// OwnerRate is the owner's current pace in short window per hour; NaN
-	// when unknown. A caller measures it as OutsideUse over Slowdown.Window,
-	// less one reading's rounding, per hour, holding the highest pace of the
-	// readings within Slowdown.Quiet of the latest.
+	// OwnerRate is the owner's current pace in short window per hour
+	// (OwnerPace.Rate); NaN when unknown.
 	OwnerRate float64
-	// LongPerShort is the long window's use per unit of the short window's
-	// (LongPerShort fits it); NaN when unknown.
+	// LongPerShort is ρ, the long window's use per unit of the short
+	// window's (FitOwner); NaN when unknown.
 	LongPerShort float64
 	// ShortEstimate stands in for a short window the reading leaves out;
 	// NaN when there is none.
