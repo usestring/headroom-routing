@@ -1,8 +1,9 @@
 # Consolidating quota routing into one Go module
 
-Status: implemented. Every node through N16 has landed: `quota`, `supply/...`, `demand/...`, the
-`headroom` facade and the `cmd/` tools are Go, and the JavaScript reference is removed. The
-conformance fixtures stay as JSON and the Go runners read them. N17 tags `v0.1.0`.
+Status: implemented. Every node through N16 has landed, the expiring spare (N7) last: `quota`,
+`supply/...`, `demand/...`, the `headroom` facade and the `cmd/` tools are Go, and the JavaScript
+reference is removed. The conformance fixtures stay as JSON and the Go runners read them. N17 tags
+`v0.1.0`.
 
 ## Goal
 
@@ -53,7 +54,7 @@ that leases subscription credentials directly. Gate Inbox is the public session 
 | Lending room (`Lend.Keep`, `Lend.Room`) | proxy `forecast/lend.go` | 1 | `supply/forecast` |
 | Window value per cost class (cost that fills one account-window) | proxy `forecast/seatweek.go` | 1 | `supply/forecast` (generalized) |
 | Consumer caps over sliding spans, enforcement trigger, retry time | proxy `routing/budget.go`, `keyusage/budget.go` | 1 | `supply/budget` |
-| Expiring spare (outdating formula, max-min water-fill, hysteresis) | proxy open work on `keyusage/spare.go` | 1 | `supply/budget` |
+| Expiring spare (outdating formula, max-min water-fill, hysteresis) | proxy `keyusage/spare.go` | 1 | `supply/budget` |
 | Quota poll schedule (active, idle, dormant, cooling, backoff, jitter) | proxy `quotapoll/poller.go` | 1 | `supply/poll` |
 | Forecast planner (exact DP, beam) and score order | JS `src/model.mjs` | 2 | `demand/plan` |
 | Reservation ledger, allocation with revision CAS, usage snapshots | JS `src/reservations.mjs`, `allocation.mjs` | 2 | `demand/plan` |
@@ -247,15 +248,21 @@ func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool
 func Check(c Caps, h Hourly, now time.Time, newSession bool) CheckResult
 func (p Policy) For(names ...string) Caps
 func (p Policy) ForLabel(label string, labelOf func(name string) string) Caps
-func ExpiringSpare(lots []Lot, rate float64, s Spare) (spare, binding float64)
+func ExpiringSpare(lots []Lot, rate float64, s Spare) (spare float64, binding time.Duration)
 func WaterFill(spare float64, drawn []float64) (level float64)
 func Refresh(prev Release, lots []Lot, rate float64, drawn []float64, s Spare) Release
+func (r Release) Share(drawn float64, atCap bool) float64
 ```
 
 `Check` takes the consumer's hourly use and `now`, since the time until use falls back under a
 cap depends on where `now` sits in its hour. A `Policy` holds the default caps and per-consumer
 overrides by name; `ForLabel` finds an override written by name for a consumer known only by a
 label made from it. The module ships no caps.
+
+`Refresh` recomputes the expiring spare from the caller's lots and demand rate at each refresh and
+shares it max-min among the consumers at a cap; `Share` is what one of them may still draw. The
+caller measures its demand `Calibration` and builds each `Lot`, leaving out accounts it cannot lend
+from or whose reading is too old near the reset. The module ships no calibration.
 
 ### supply/poll
 
