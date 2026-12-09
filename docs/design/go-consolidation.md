@@ -1,6 +1,6 @@
 # Consolidating quota routing into one Go module
 
-Status: proposal. This document and the type-only skeleton under `quota/`, `supply/` and `route/`
+Status: proposal. This document and the type-only skeleton under `quota/`, `supply/` and `demand/`
 are the first step. No logic is ported yet.
 
 ## Goal
@@ -11,7 +11,7 @@ quota-limited subscriptions, in two parts:
 1. **Supply** ("sub maxxing", server to upstream). A holder of many subscription accounts, such as a
    proxy, spends each account fully by its reset without any account hitting its limit, while
    serving many consumers.
-2. **Route** (client to server). A producer of agent work decides where each launch goes: a
+2. **Demand** (client to server). A producer of agent work decides where each launch goes: a
    supplier's pool, an account it holds itself, or a pay-per-use key. It also decides when to hold
    work and what to try next when a destination refuses.
 
@@ -54,14 +54,14 @@ that leases subscription credentials directly. Gate Inbox is the public session 
 | Consumer caps over sliding spans, enforcement trigger, retry time | proxy `routing/budget.go`, `keyusage/budget.go` | 1 | `supply/budget` |
 | Expiring spare (outdating formula, max-min water-fill, hysteresis) | proxy open work on `keyusage/spare.go` | 1 | `supply/budget` |
 | Quota poll schedule (active, idle, dormant, cooling, backoff, jitter) | proxy `quotapoll/poller.go` | 1 | `supply/poll` |
-| Forecast planner (exact DP, beam) and score order | JS `src/model.mjs` | 2 | `route/plan` |
-| Reservation ledger, allocation with revision CAS, usage snapshots | JS `src/reservations.mjs`, `allocation.mjs` | 2 | `route/plan` |
-| Agent cost estimate from history | JS `src/cost.mjs` | 2 | `route/plan` |
-| Inverse-square urgency ranking and switching margin | Go `headroom/rank.go`, `WorthSwitching` | 2 | `route` |
-| Smooth weighted round-robin paced on reset, burst knee, bench cap | harness credential pool | 2 | `route.Selector` |
-| Fallback chain: only credential failures move on, paid stages last | harness fallback | 2 | `route.Fallback` |
-| Hold-or-launch from pool run-out, burst headroom and consumer budget | Gate Inbox launcher checks, goal-session slot gate | 2 | `route.Admit` |
-| Caller-chosen pool order sent to a supplier | Gate Inbox proxy routing | 2 | `route.Choice.Order` |
+| Forecast planner (exact DP, beam) and score order | JS `src/model.mjs` | 2 | `demand/plan` |
+| Reservation ledger, allocation with revision CAS, usage snapshots | JS `src/reservations.mjs`, `allocation.mjs` | 2 | `demand/plan` |
+| Agent cost estimate from history | JS `src/cost.mjs` | 2 | `demand/plan` |
+| Inverse-square urgency ranking and switching margin | Go `headroom/rank.go`, `WorthSwitching` | 2 | `demand` |
+| Smooth weighted round-robin paced on reset, burst knee, bench cap | harness credential pool | 2 | `demand.Selector` |
+| Fallback chain: only credential failures move on, paid stages last | harness fallback | 2 | `demand.Fallback` |
+| Hold-or-launch from pool run-out, burst headroom and consumer budget | Gate Inbox launcher checks, goal-session slot gate | 2 | `demand.Admit` |
+| Caller-chosen pool order sent to a supplier | Gate Inbox proxy routing | 2 | `demand.Choice.Order` |
 | Replay evaluation against baseline policies | JS `evaluation/` | 2 | `cmd/headroom-replay` |
 | Command line (`quota --select`) | JS `bin/`, `src/cli.mjs` | shared | `cmd/headroom` |
 
@@ -76,7 +76,7 @@ github.com/usestring/headroom-routing
 │   ├── forecast/     time-series forecasts, Monte Carlo, capacity, lending, window value
 │   ├── budget/       consumer caps, enforcement trigger, expiring spare
 │   └── poll/         quota read schedule
-├── route/            Part 2: admission, destination selection, fallback, switching
+├── demand/           Part 2: admission, destination selection, fallback, switching
 │   └── plan/         forecast planner, reservation ledger, cost estimate
 ├── headroom/         existing API, kept as a deprecated facade until v1
 ├── cmd/headroom/         CLI (replaces bin/headroom-routing.mjs)
@@ -86,7 +86,7 @@ github.com/usestring/headroom-routing
 
 Rules:
 
-- One module, one version. `supply/...` and `route/...` import `quota` and never each other.
+- One module, one version. `supply/...` and `demand/...` import `quota` and never each other.
   `supply/forecast` imports nothing from the module. `quota` imports only the standard library.
 - The module has no third-party dependencies.
 - No package reads a clock, a network, a file or an environment variable. Callers pass `now`.
@@ -223,7 +223,7 @@ func (s Schedule) Next(st State, now time.Time, rng Rand) time.Time
 func (s Schedule) Backoff(failures int) time.Duration
 ```
 
-### route
+### demand
 
 ```go
 func Urgency(s quota.Standing, now time.Time) float64
@@ -236,7 +236,7 @@ func CanFallback(a Attempt, stage Stage) bool
 func Bench(a Attempt, w Weights, now time.Time) time.Time
 ```
 
-### route/plan
+### demand/plan
 
 ```go
 func Select(in Input) (Selection, error)
@@ -291,15 +291,15 @@ runs of `publish.yml` failed, and the repository has no tags. There is nothing t
    cost estimate under `conformance/plan/`. A JS test verifies them, so the fixtures and the oracle
    cannot drift.
 3. Each Go port passes the same fixtures. The existing `conformance/cases.json` keeps pinning the
-   quota decisions, now against `quota` and `route`.
+   quota decisions, now against `quota` and `demand`.
 4. At parity, N16 deletes `src/`, `bin/`, `tests/`, `evaluation/`, `package.json` and the Node
    CI job, and rewrites the README for Go. The fixtures stay as JSON.
 
 ## The headroom package
 
-`headroom/` keeps compiling with its current API until v1. Once `quota` and `route` carry its logic,
-it becomes a set of thin wrappers. They convert percentage points and express the package's current
-required windows, two-minute freshness and reset-offer rule through `quota.Policy` and
+`headroom/` keeps compiling with its current API until v1. Once `quota` and `demand` carry its
+logic, it becomes a set of thin wrappers. They convert percentage points and express the package's
+current required windows, two-minute freshness and reset-offer rule through `quota.Policy` and
 `ResetOffer.MinUsed`. The package is marked deprecated and is removed at v1.0.0, which also removes
 the upstream-specific names it carries today. Existing importers pin a pseudo-version and are
 unaffected until they upgrade.
@@ -317,7 +317,7 @@ node uses lands that change as its own small PR first, owned by the package's no
 
 | Node | Scope | Files owned | Depends on |
 | --- | --- | --- | --- |
-| N0 | This design and the type skeleton | `docs/design/`, `quota/`, `supply/**/doc.go`, `route/**/doc.go`, skeleton type files | none |
+| N0 | This design and the type skeleton | `docs/design/`, `quota/`, `supply/**/doc.go`, `demand/**/doc.go`, skeleton type files | none |
 | N1 | `quota`: admission, taper, free tier; conformance runner retargeted; remove `publish.yml` | `quota/*.go`, `conformance/cases.json`, `conformance/README.md`, `.github/workflows/publish.yml` | N0 |
 | N2 | `supply/forecast` core: series, models, predict, increments, owner split, baseline, window value | `supply/forecast/{forecast,models,usage,owner,value}*.go` | N0 |
 | N3 | `supply/forecast` outlook: seasonal, Monte Carlo, capacity, short limits, lending, backtest | `supply/forecast/{seasonal,montecarlo,capacity,short,lend,group}*.go` | N2 |
@@ -328,10 +328,10 @@ node uses lands that change as its own small PR first, owned by the package's no
 | N8 | `supply/poll` | `supply/poll/*.go` | N0 |
 | N9 | `supply` reset offers | `supply/resets*.go` | N1 |
 | N10 | JS fixture generation for planner, ledger, allocation and cost | `conformance/plan/`, `tests/fixtures.test.mjs` | N0 |
-| N11 | `route/plan` ledger, allocation and cost | `route/plan/{ledger,allocate,cost}*.go` | N10 |
-| N12 | `route/plan` exact and beam planner | `route/plan/{planner,score}*.go` | N11 |
-| N13 | `route`: rank, switching, admission, selector, fallback | `route/*.go` | N1 |
-| N14 | `headroom` becomes a facade over `quota`, `route` and `supply` | `headroom/*.go` | N1, N9, N13 |
+| N11 | `demand/plan` ledger, allocation and cost | `demand/plan/{ledger,allocate,cost}*.go` | N10 |
+| N12 | `demand/plan` exact and beam planner | `demand/plan/{planner,score}*.go` | N11 |
+| N13 | `demand`: rank, switching, admission, selector, fallback | `demand/*.go` | N1 |
+| N14 | `headroom` becomes a facade over `quota`, `demand` and `supply` | `headroom/*.go` | N1, N9, N13 |
 | N15 | `cmd/headroom` and `cmd/headroom-replay` | `cmd/` | N1, N12, N13 |
 | N16 | Remove JavaScript and rewrite the README | `src/`, `bin/`, `tests/`, `evaluation/`, `package.json`, `README.md`, `.github/workflows/test.yml`, `docs/*.md` | N12, N14, N15 |
 | N17 | Tag `v0.1.0` | none (release) | N2 to N16 |
@@ -367,7 +367,7 @@ old and the new code on the same recorded inputs before the old code is deleted:
 4. `internal/quotapoll` keeps its readers and HTTP, and calls `poll.Schedule.Next`.
 
 Its usage endpoint then serializes `quota.PoolReport` and `quota.ConsumerBudget`. Clients read
-those through `route.Admit` and `route.Selector`: the harness's credential pool, and Gate Inbox's
+those through `demand.Admit` and `demand.Selector`: the harness's credential pool, and Gate Inbox's
 launch checks. A change to the maths then lands once, here, and reaches both sides by a version
 bump.
 
