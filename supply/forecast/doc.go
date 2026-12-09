@@ -11,6 +11,4 @@
 //
 // The package knows nothing about accounts or routing. Callers build the
 // series and read the results.
-//
-// Status: types only. See docs/design/go-consolidation.md.
 package forecast
