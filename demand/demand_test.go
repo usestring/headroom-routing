@@ -95,6 +95,40 @@ func TestRank(t *testing.T) {
 	}
 }
 
+// Under a non-strict Policy an account may work inside its reserve. Such
+// accounts go after every account clear of it, and among themselves the one
+// whose quota is lost soonest still goes first: they rank on the allowance
+// left per squared hour, since their headroom is negative and would invert
+// the order (the reference's reserve tier).
+func TestRankInsideTheReserve(t *testing.T) {
+	inReserve := func(id string, used float64, left, lost time.Duration) quota.Standing {
+		w := budget(used, left)
+		w.Headroom = 0.92 - used
+		return quota.Standing{Account: id, Usable: true, InReserve: true, Reason: quota.ReasonReserve,
+			Expiring: w.Headroom, ExpiringWindow: w.Name, ResetsAt: t0.Add(lost), Windows: []quota.WindowStanding{w}}
+	}
+	// Clear of its budget's reserve but inside its burst window's, so its
+	// Urgency is high; it still waits for the account clear of every reserve.
+	burstOnly := inReserve("burst-reserve", 0.5, time.Hour, time.Hour)
+	burstOnly.Windows = append(burstOnly.Windows, burst(0.97, time.Hour))
+	standings := []quota.Standing{
+		inReserve("low-later", 0.92, 72*time.Hour, 72*time.Hour),
+		inReserve("low", 0.95, time.Hour, time.Hour),
+		// The subscription ends in two hours, before the window's reset.
+		inReserve("ending", 0.97, 72*time.Hour, 2*time.Hour),
+		burstOnly,
+		{Account: "no-budget", Usable: true, InReserve: true, Reason: quota.ReasonReserve, Expiring: math.NaN(),
+			Windows: []quota.WindowStanding{burst(0.97, time.Hour)}},
+		standing("roomy", 0.5, 6*day),
+	}
+	// burst-reserve: 0.5 left over 1h. low: 0.05 over 1h. ending: 0.03 over
+	// 2h squared. low-later: 0.08 over 72h squared. no-budget: nothing to lose.
+	want := []string{"roomy", "burst-reserve", "low", "ending", "low-later", "no-budget"}
+	if got := Rank(standings, t0); !slices.Equal(got, want) {
+		t.Fatalf("Rank = %v, want %v", got, want)
+	}
+}
+
 func TestWorthSwitching(t *testing.T) {
 	score := func(used float64, left time.Duration) float64 {
 		return Urgency(standing("a", 1-used, left), t0)
