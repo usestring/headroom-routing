@@ -1,6 +1,7 @@
 package place
 
 import (
+	"container/list"
 	"time"
 
 	"github.com/usestring/headroom-routing/quota"
@@ -26,6 +27,7 @@ type Params struct {
 	CreditLead float64
 	// Sessions bounds the session ledger and ScopeSessions one scope's share
 	// of it, so one scope opening many sessions cannot crowd out the rest.
+	// ScopeSessions defaults to a quarter of Sessions.
 	Sessions      int
 	ScopeSessions int
 	// SessionTTL is how long an idle binding is kept. A binding whose cache
@@ -42,42 +44,64 @@ type Params struct {
 	HashSeed []byte
 	// PriorCapacity is the requests per window of a weight-1 account before
 	// any observation, by capacity class and window kind; class "" applies to
-	// classes not listed.
+	// classes not listed. A window with no prior here starts from what one
+	// session at PriorRate sends over the window's Length.
 	PriorCapacity map[string]map[quota.Kind]float64
 	// SubagentAffinity lets a new subagent session join its parent's account.
 	SubagentAffinity bool
 	// FreshRamp bounds the sessions an account added while running may take
 	// before its first reading, within FreshWindow of being first seen.
+	// Negative turns the ramp off.
 	FreshRamp   int
 	FreshWindow time.Duration
+	// FreshGrace is how long after the Placer first sees a capacity class its
+	// accounts count as present from the start rather than added: after a
+	// restart every account is unread at once and none of them is new.
+	FreshGrace time.Duration
 }
 
 // Candidate is one allowed, eligible account for a request.
 type Candidate struct {
 	ID string
-	// Class groups accounts whose capacity per unit Weight is learned
-	// together, such as accounts on one plan. It is an opaque label.
+	// Class selects the account's prior capacity, such as the plan it is on.
+	// It is an opaque label. Capacity is learned per account.
 	Class string
 	// Tier is the account's rank in the request's policy; 0 is primary.
 	Tier int
 	// Weight is the account's size relative to others of its Class.
 	Weight float64
-	// Windows are the account's windows as last read.
+	// Windows are the account's windows as last read. A window with Used NaN
+	// or no ObservedAt is unread and taken as empty; one whose reset has
+	// passed starts empty at its next period; one with no reset yet has its
+	// whole Length ahead. A window with neither a reset nor a Length does
+	// not apply.
 	Windows []quota.Window
 	// Targets is the utilization per window name at which new placements
-	// stop; Ceilings is the hard limit per window name after reserves.
+	// stop; Ceilings is the hard limit per window name after reserves. A
+	// window without a ceiling has 1, and one without a target its ceiling.
 	Targets  map[string]float64
 	Ceilings map[string]float64
-	// Cooling marks an account blocked upstream until CoolingUntil.
+	// Capacity is a window's known capacity in requests, by window name, such
+	// as a credit allowance over the cost of a request. A window listed here
+	// is not learned.
+	Capacity map[string]float64
+	// Unsteered marks an account the caller does not steer by its readings:
+	// it passes the windows unread by design, so the fresh ramp never holds
+	// it back.
+	Unsteered bool
+	// Cooling marks an account blocked upstream until CoolingUntil (zero for
+	// no known end). A cooling account is not a candidate.
 	Cooling      bool
 	CoolingUntil time.Time
 }
 
 // Request is one inference request as placement sees it.
 type Request struct {
-	// Scope isolates sessions: the same session id under two scopes is two
-	// sessions. A caller scopes by whatever must never share a binding, such
-	// as tenant, policy and upstream.
+	// Scope isolates sessions and bounds each one's share of the ledger: the
+	// same session id under two scopes is two sessions. A caller scopes by
+	// whatever must never share a binding, such as a tenant; one that also
+	// separates by policy or upstream within a tenant can fold those into
+	// Session instead, so the tenant keeps one share.
 	Scope string
 	// Session is the client's session id; empty for none. Parent is the
 	// parent session of a subagent. Both are opaque; a caller that must not
@@ -87,6 +111,9 @@ type Request struct {
 	// CacheTTL is the prompt-cache lifetime the request asks for; zero takes
 	// Params.CacheTTL. A session keeps the longest lifetime it has asked for.
 	CacheTTL time.Duration
+	// StrictTierOrder marks a request whose tier order the caller chose for
+	// it: a session bound outside the best usable tier moves, even if hot.
+	StrictTierOrder bool
 	// Keepalive marks a cache keep-warm ping, which may never place or move
 	// a session.
 	Keepalive bool
@@ -106,7 +133,9 @@ const (
 	// the account recovers.
 	RuleHardMove Rule = "m1_hard_move"
 	// RuleColdMove (M2): the cache is cold and a better tier or a placeable
-	// account elsewhere is available, so the session is placed afresh.
+	// account elsewhere is available, so the session is placed afresh. A
+	// StrictTierOrder request that puts the bound account outside the best
+	// tier also takes it, hot or not.
 	RuleColdMove Rule = "m2_cold_move"
 	// RuleStay (M3): the cache is cold but the bound account is still in the
 	// best placeable tier, so the session stays.
@@ -128,9 +157,20 @@ type Decline string
 
 // The reasons a keep-alive is declined.
 const (
-	DeclineNone      Decline = ""
-	DeclineUnbound   Decline = "unbound"
-	DeclineCold      Decline = "cold"
+	DeclineNone Decline = ""
+	// DeclineUnbound is a ping with no session id, or one the ledger does
+	// not hold.
+	DeclineUnbound Decline = "unbound"
+	// DeclineUnavailable is a session whose account is not a candidate now:
+	// its next real turn moves it (M1).
+	DeclineUnavailable Decline = "unavailable"
+	DeclineCold        Decline = "cold"
+	// DeclineDraining and DeclineOverTarget are a session whose account takes
+	// no new sessions, so the session would move once cold.
+	DeclineDraining   Decline = "draining"
+	DeclineOverTarget Decline = "over_target"
+	// DeclineMove is a session whose account is outside the best placeable
+	// tier, so it would move once cold.
 	DeclineMove      Decline = "would_move"
 	DeclineExhausted Decline = "exhausted"
 	// DeclineCredit is a session bound to an account on a Credit window,
@@ -145,6 +185,13 @@ type Decision struct {
 	Rule  Rule
 	// From is the account the session left, when it moved.
 	From string
+	// Warm marks a move that left a prompt cache that was still hot: the
+	// new account writes the whole context again.
+	Warm bool
+	// ReadNow marks the first session placed on an account added while
+	// running that has no reading yet: read its quota now rather than at its
+	// next planned read.
+	ReadNow bool
 }
 
 // Binding is one session in the ledger, as Bindings exports it for a caller
@@ -153,11 +200,15 @@ type Binding struct {
 	Scope   string
 	Session string
 	Account string
-	// Requests is the session's decayed request count at LastUsed.
+	// Requests is the session's decayed request count at LastUsed, and Count
+	// the requests it has sent since Started.
 	Requests float64
-	// LastUsed is the session's latest request, Bound when it took Account
-	// and CacheAt when it was last served where its cache is.
+	Count    int
+	// LastUsed is the session's latest request, Started its first, Bound
+	// when it took Account and CacheAt when it was last served where its
+	// cache is.
 	LastUsed time.Time
+	Started  time.Time
 	Bound    time.Time
 	CacheAt  time.Time
 	CacheTTL time.Duration
@@ -180,8 +231,8 @@ type LearnedWindow struct {
 	// Length is the window the estimate was learned on; an estimate for one
 	// length is not used for another.
 	Length time.Duration
-	// PerRequest is the share of the window one request uses; Primed is false
-	// until an observation has set it.
+	// PerRequest is the share of the window one request uses. Primed is set
+	// once a reading has given the learner its baseline.
 	PerRequest float64
 	Primed     bool
 	// LastUsed and LastReset are the previous observation, and Served the
@@ -204,4 +255,32 @@ type RemoteLoad interface {
 
 // Placer holds the session ledger, learned capacities and committed burn. It
 // is not safe for concurrent use; the caller serializes it.
-type Placer struct{}
+type Placer struct {
+	p      Params
+	rng    Rand
+	remote RemoteLoad
+	seed   []byte
+
+	sessions map[sessionKey]*session
+	// lru holds every session, most recently used at the front; scopes holds
+	// each scope's sessions the same way.
+	lru    *list.List
+	scopes map[string]*list.List
+	// pending indexes sessions whose latest move awaits its first result.
+	pending  map[pendingKey]*session
+	accounts map[string]*account
+	// prior is each scope's average of finished sessions' request rates, per
+	// hour.
+	prior map[string]float64
+	// classes is when the Placer first saw an account of each class.
+	classes map[string]time.Time
+	// untracked remembers, approximately, which sessions were served without
+	// a ledger entry, so one admitted later keeps its hashed account.
+	untracked recentSet
+	// clock is the latest time seen: time never runs backwards inside the
+	// Placer, so a stepped clock keeps every decayed quantity consistent.
+	clock time.Time
+	// minTTL is the shortest cache lifetime any session has had, below which
+	// no session can be cold.
+	minTTL time.Duration
+}

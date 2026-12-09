@@ -141,12 +141,25 @@ func (p *Placer) Settle(now time.Time, session, account string, ok bool)
 func (p *Placer) Forget(account string, now time.Time)
 func (p *Placer) Observe(account string, windows []quota.Window, weight float64)
 func (p *Placer) Committed(account string, now time.Time) float64
+func (p *Placer) AddServed(account string, n float64)
+func (p *Placer) Lookup(scope, session string) (Binding, bool)
 func (p *Placer) Bindings() []Binding
 func (p *Placer) Restore(bs []Binding, now time.Time) int
 func (p *Placer) Learned() []Learned
 func (p *Placer) RestoreLearned(ls []Learned) int
 func Pace(c Candidate, capacity func(window string) float64, now time.Time) float64
 ```
+
+The port added what the proxy's behaviour needs and the skeleton lacked: `AddServed` counts
+other replicas' requests in capacity learning; `Lookup` lets a caller that admits a request only on
+some accounts refuse a session bound elsewhere instead of moving it; `Candidate.Capacity` carries a
+window's known capacity, such as a credit allowance; `Candidate.Unsteered` exempts an account never
+read by design from the fresh ramp; `Request.StrictTierOrder` honours a caller-chosen tier order;
+`Decision.Warm` and `Decision.ReadNow` report a move that left a hot cache and the first blind
+session on a new account; `Params.FreshGrace`; `Binding.Started` and `Binding.Count`; and the
+keep-alive declines `unavailable`, `draining` and `over_target`. `Committed` is this process's
+burn only, the value a replica reports to the others; `Restore` also takes another replica's
+binding when it was bound later.
 
 The package publishes the whole session ledger, not only the pace and sampling maths. A session to a
 bound account follows M0 to M3: a hot session stays (M0) unless its account is gone, cooling or at
