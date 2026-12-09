@@ -12,7 +12,9 @@ type Params struct {
 	// Tau is the decay constant of a session's request rate.
 	Tau time.Duration
 	// PriorRate is the requests per hour charged to a new session until the
-	// scope has finished sessions to learn from.
+	// scope has finished sessions to learn from. Zero charges none: committed
+	// burn then counts only requests served, and a scope's rate is learned
+	// from its finished sessions alone.
 	PriorRate float64
 	// Horizon bounds how far ahead drain projects committed burn.
 	Horizon time.Duration
@@ -44,14 +46,16 @@ type Params struct {
 	HashSeed []byte
 	// PriorCapacity is the requests per window of a weight-1 account before
 	// any observation, by capacity class and window kind; class "" applies to
-	// classes not listed. A window with no prior here starts from what one
-	// session at PriorRate sends over the window's Length.
+	// classes not listed. A window with no prior and no known Capacity is
+	// learned from observation only: until then it limits neither pace nor
+	// drain, and its account counts as blind for the fresh ramp.
 	PriorCapacity map[string]map[quota.Kind]float64
 	// SubagentAffinity lets a new subagent session join its parent's account.
 	SubagentAffinity bool
 	// FreshRamp bounds the sessions an account added while running may take
-	// before its first reading, within FreshWindow of being first seen.
-	// Negative turns the ramp off.
+	// blind, before its first reading or while a window's capacity is
+	// unknown, within FreshWindow of being first seen. Negative turns the
+	// ramp off.
 	FreshRamp   int
 	FreshWindow time.Duration
 	// FreshGrace is how long after the Placer first sees a capacity class its

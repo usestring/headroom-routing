@@ -44,6 +44,9 @@ func unread(id string, tier int) Candidate {
 
 func testPlacer(seed uint64, p Params) *Placer {
 	p.SubagentAffinity = true
+	if p.PriorRate == 0 {
+		p.PriorRate = 9
+	}
 	if p.PriorCapacity == nil {
 		p.PriorCapacity = testPrior
 	}
@@ -815,7 +818,7 @@ func TestUntrackedHashStableAcrossPlacers(t *testing.T) {
 	seed := []byte("shared")
 	cands := []Candidate{acct("a", 0, 0.1, 0.1, t0), acct("b", 0, 0.1, 0.1, t0), acct("c", 0, 0.1, 0.1, t0)}
 	pick := func(rngSeed uint64, session string) string {
-		p := NewPlacer(Params{Sessions: 1, ScopeSessions: 1, HashSeed: seed, PriorCapacity: testPrior, CacheTTL: time.Hour},
+		p := NewPlacer(Params{Sessions: 1, ScopeSessions: 1, HashSeed: seed, PriorRate: 9, PriorCapacity: testPrior, CacheTTL: time.Hour},
 			rand.New(rand.NewPCG(rngSeed, 0)), nil)
 		p.Route(t0, Request{Scope: "t", Session: "filler"}, cands)
 		d := p.Route(t0, Request{Scope: "t", Session: session}, cands)
@@ -843,7 +846,7 @@ type remote map[string]float64
 func (r remote) Burn(account string, _ time.Time) float64 { return r[account] }
 
 func TestRemoteLoadCountsTowardPlacement(t *testing.T) {
-	p := NewPlacer(Params{PriorCapacity: testPrior}, rand.New(rand.NewPCG(1, 1)), remote{"a": 5000})
+	p := NewPlacer(Params{PriorRate: 9, PriorCapacity: testPrior}, rand.New(rand.NewPCG(1, 1)), remote{"a": 5000})
 	for n := range 20 { // b keeps room for twenty sessions
 		cands := []Candidate{acct("a", 0, 0.1, 0.1, t0), acct("b", 0, 0.1, 0.1, t0)}
 		if id, _ := route(p, t0, fmt.Sprint("s", n), cands); id != "b" {
@@ -898,5 +901,59 @@ func TestSampleGuards(t *testing.T) {
 	free := Candidate{ID: "free", Weight: 1}
 	if id, _ := route(p, t0, "s", []Candidate{free, acct("a", 0, 0.1, 0.1, t0)}); id != "free" {
 		t.Fatalf("placed on %s", id)
+	}
+}
+
+func TestNoPriors(t *testing.T) {
+	if d := DefaultParams(); d.PriorRate != 0 || d.PriorCapacity != nil {
+		t.Fatalf("defaults carry priors: %v %v", d.PriorRate, d.PriorCapacity)
+	}
+	p := NewPlacer(Params{CacheTTL: time.Hour}, rand.New(rand.NewPCG(1, 1)), nil)
+	now := t0
+	route(p, now, "s", []Candidate{acct("a", 0, 0.1, 0.1, now)})
+	// A new session is charged only the request it sent.
+	if b, _ := p.Lookup("t", "s"); b.Requests != 1 {
+		t.Fatalf("a new session starts at %v requests", b.Requests)
+	}
+	// Before any estimate a window limits neither pace nor drain; the first
+	// move in use over the requests served sets it.
+	if k := p.accounts["a"].capacityOf(&reading{name: "short"}); k != 0 {
+		t.Fatalf("capacity %v before any observation", k)
+	}
+	for range 9 {
+		route(p, now, "s", []Candidate{acct("a", 0, 0.1, 0.1, now)})
+	}
+	route(p, now, "s", []Candidate{acct("a", 0, 0.12, 0.1, now)})
+	if k := p.accounts["a"].capacityOf(&reading{name: "short"}); math.Abs(k-500) > 1e-6 {
+		t.Fatalf("first estimate %v, want 10 requests per 0.02 = 500", k)
+	}
+	// An over-target window still stops placements without any capacity.
+	q := NewPlacer(Params{}, rand.New(rand.NewPCG(1, 1)), nil)
+	for n := range 20 {
+		if id, _ := route(q, now, fmt.Sprint("x", n), []Candidate{acct("over", 0, 0.97, 0.1, now), acct("b", 0, 0.1, 0.1, now)}); id != "b" {
+			t.Fatalf("placed on %s, over its target", id)
+		}
+	}
+}
+
+// A new account whose capacity is not known yet stays within the fresh ramp
+// after its first reading, until a capacity is learned.
+func TestFreshRampHoldsUntilCapacityKnown(t *testing.T) {
+	p := NewPlacer(Params{FreshRamp: 2, CacheTTL: time.Hour, PriorCapacity: map[string]map[quota.Kind]float64{"c": {quota.Burst: 5000, quota.Budget: 50000}}},
+		rand.New(rand.NewPCG(1, 1)), nil)
+	now := t0
+	route(p, now, "warm", []Candidate{acct("old", 0, 0.5, 0.5, now)})
+	now = now.Add(10 * time.Minute)
+	// Read, with a window of a kind that has no prior.
+	fresh := acct("new", 0, 0.1, 0.1, now)
+	fresh.Windows = append(fresh.Windows, seenWin("extra", quota.KindUnknown, 0.1, 24*time.Hour, 24*time.Hour, now))
+	taken := 0
+	for n := range 100 {
+		if id, _ := route(p, now, fmt.Sprint("s", n), []Candidate{acct("old", 0, 0.5, 0.5, now), fresh}); id == "new" {
+			taken++
+		}
+	}
+	if taken != 2 {
+		t.Fatalf("the new account took %d sessions with unknown capacity, want 2", taken)
 	}
 }

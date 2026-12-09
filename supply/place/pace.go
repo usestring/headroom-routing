@@ -80,9 +80,10 @@ func readWindows(c *Candidate, now time.Time) []reading {
 //
 // in requests per hour, with capacity in requests per window. A window with
 // a known Capacity on c uses it; others ask capacity, which may be nil when
-// every window's is known. The time left is floored at one minute. A Placer
+// every window's is known. A window whose capacity is not positive is
+// unknown and left out. The time left is floored at one minute. A Placer
 // paces a Credit window to finish CreditLead ahead of its refresh; Pace
-// gives the plain rate. With no window that applies it is +Inf.
+// gives the plain rate. With no window to pace by it is +Inf.
 func Pace(c Candidate, capacity func(window string) float64, now time.Time) float64 {
 	rd := readWindows(&c, now)
 	return paceOf(rd, func(r *reading) float64 {
@@ -108,18 +109,22 @@ func paceOf(rd []reading, capacity func(*reading) float64, now time.Time, lead f
 			// shortfall cannot be made up; finishing early just meets the cap.
 			left = math.Max(left*lead, minLeft)
 		}
-		pace = math.Min(pace, (r.target-r.u)*capacity(r)/left)
+		if k := capacity(r); k > 0 && !math.IsNaN(k) {
+			pace = math.Min(pace, (r.target-r.u)*k/left)
+		}
 	}
 	return pace
 }
 
-// headroom is the least over windows of (goal - used) * capacity, in
-// requests.
+// headroom is the least over windows of known capacity of (goal - used) *
+// capacity, in requests.
 func headroom(rd []reading, capacity func(*reading) float64, goal func(*reading) float64) float64 {
 	h := math.Inf(1)
 	for i := range rd {
 		r := &rd[i]
-		h = math.Min(h, (goal(r)-r.u)*capacity(r))
+		if k := capacity(r); k > 0 {
+			h = math.Min(h, (goal(r)-r.u)*k)
+		}
 	}
 	return h
 }

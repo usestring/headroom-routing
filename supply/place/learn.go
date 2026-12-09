@@ -38,15 +38,14 @@ func (a *account) learner(name string) *learner {
 }
 
 // priorCapacity is the requests a weight-1 account of class holds in a
-// window of kind and length before any observation.
-func (p *Placer) priorCapacity(class string, kind quota.Kind, length time.Duration) float64 {
+// window of kind before any observation, or 0 when the caller gave none.
+func (p *Placer) priorCapacity(class string, kind quota.Kind) float64 {
 	for _, c := range [...]string{class, ""} {
 		if v := p.p.PriorCapacity[c][kind]; v > 0 && !math.IsInf(v, 0) {
 			return v
 		}
 	}
-	// Neutral: what one session at the prior rate sends over the window.
-	return p.p.PriorRate * length.Hours()
+	return 0
 }
 
 // observe passes a reading to the account's capacity learners.
@@ -63,8 +62,13 @@ func (p *Placer) observe(a *account, rd []reading, weight float64) {
 			}
 			l.length = r.length
 		}
-		k0 := math.Max(p.priorCapacity(a.class, r.kind, r.length)*math.Max(weight, 1e-3), 1)
-		if l.kappa <= 0 {
+		// k0 is the prior capacity, 0 when there is none: the window is then
+		// learned from observation only.
+		k0 := 0.0
+		if prior := p.priorCapacity(a.class, r.kind); prior > 0 {
+			k0 = math.Max(prior*math.Max(weight, 1e-3), 1)
+		}
+		if l.kappa <= 0 && k0 > 0 {
 			l.kappa = 1 / k0
 		}
 		if r.capacity > 0 {
@@ -83,12 +87,16 @@ func (p *Placer) observe(a *account, rd []reading, weight float64) {
 			// on it directly, says nothing about what a placed request costs:
 			// move the baseline past it rather than charge it to the next
 			// requests and drain an account that still has headroom.
+		case u > l.lastU+1e-9 && l.kappa <= 0:
+			l.kappa = (u - l.lastU) / l.served // the first estimate of an unknown window
 		case u > l.lastU+1e-9:
 			l.kappa = (1-p.p.LearnRate)*l.kappa + p.p.LearnRate*(u-l.lastU)/l.served
 			// A move this Placer did not cause can still land among its
 			// requests; the floor keeps one such sample from draining an
 			// account that has headroom.
-			l.kappa = math.Min(l.kappa, 1/(minCapacityShare*k0))
+			if k0 > 0 {
+				l.kappa = math.Min(l.kappa, 1/(minCapacityShare*k0))
+			}
 		default:
 			continue // no move yet: keep counting
 		}

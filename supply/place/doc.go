@@ -47,8 +47,10 @@
 // fresh ramp bounds how many it takes blind. A window's capacity in requests
 // is learned per account from successive readings, as the change in use over
 // the requests served between them, starting from PriorCapacity scaled by
-// Weight. Use that arrives while nothing was served is someone else's and is
-// not charged to placed requests. A Credit window's capacity is usually
+// Weight. A window with no prior is learned from observation only: until its
+// first estimate it limits neither pace nor drain, and a new account with
+// such a window stays within the fresh ramp. Use that arrives while nothing
+// was served is someone else's and is not charged to placed requests. A Credit window's capacity is usually
 // known (Candidate.Capacity) and is not learned; it is paced to finish ahead
 // of its refresh, takes its tier's new sessions while behind that pace, and
 // never serves a keep-alive.

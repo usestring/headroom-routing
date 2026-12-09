@@ -9,12 +9,12 @@ import (
 )
 
 // DefaultParams returns the Placer's defaults. They are tuning constants,
-// not measurements of any fleet: PriorCapacity is empty, so every window
-// starts from the PriorRate fallback until the caller passes priors.
+// not measurements of any fleet. The priors, PriorRate and PriorCapacity,
+// are the caller's: without them sessions are charged only what they send
+// and capacities are learned from observation.
 func DefaultParams() Params {
 	return Params{
 		Tau:           10 * time.Minute,
-		PriorRate:     9,
 		Horizon:       time.Hour,
 		OverBand:      0.02,
 		DrainExit:     1.25,
@@ -49,7 +49,9 @@ func (p Params) withDefaults() Params {
 	dur(&p.CacheTTL, d.CacheTTL)
 	dur(&p.FreshWindow, d.FreshWindow)
 	dur(&p.FreshGrace, d.FreshGrace)
-	num(&p.PriorRate, d.PriorRate)
+	if !(p.PriorRate > 0) || math.IsInf(p.PriorRate, 0) {
+		p.PriorRate = 0
+	}
 	num(&p.OverBand, d.OverBand)
 	num(&p.DrainExit, d.DrainExit)
 	num(&p.LearnRate, d.LearnRate)
@@ -112,12 +114,18 @@ type account struct {
 	// declined as credit.
 	credit bool
 	// born is when the Placer first saw the account, zero for one present
-	// from the start; read is set by its first reading, and blind counts
-	// sessions placed on it before then.
-	born  time.Time
-	read  bool
-	blind int
+	// from the start; read is set by its first reading, unknown while a
+	// window's capacity is not known yet, and blind counts sessions placed
+	// on it while either holds.
+	born    time.Time
+	read    bool
+	unknown bool
+	blind   int
 }
+
+// sighted reports whether placement can judge a: it has a reading and every
+// window's capacity.
+func (a *account) sighted() bool { return a.read && !a.unknown }
 
 // cand is one candidate as a request sees it.
 type cand struct {
@@ -263,6 +271,10 @@ func (p *Placer) prepare(now time.Time, req Request, cands []Candidate) (time.Ti
 		p.observe(x.acc, x.rd, c.Weight)
 		x.placeable = p.placeable(x.acc, x.rd, prior, now)
 		x.acc.read = x.acc.read || c.Unsteered || seenAny(x.rd)
+		x.acc.unknown = false
+		for j := range x.rd {
+			x.acc.unknown = x.acc.unknown || !c.Unsteered && x.acc.capacityOf(&x.rd[j]) == 0
+		}
 		x.ramped = p.fresh(x.acc, now) && x.acc.blind >= p.p.FreshRamp
 		x.exhausted = exhausted(x.rd, now)
 		if x.placeable && (best < 0 || c.Tier < best) {
@@ -281,12 +293,13 @@ func (p *Placer) prepare(now time.Time, req Request, cands []Candidate) (time.Ti
 	return now, prior, best, view, byID
 }
 
-// capacityOf is K_a,w, the window's capacity in requests.
+// capacityOf is K_a,w, the window's capacity in requests, or 0 while it is
+// unknown.
 func (a *account) capacityOf(r *reading) float64 {
 	if l := a.learn[r.name]; l != nil && l.kappa > 0 {
 		return 1 / l.kappa
 	}
-	return 1
+	return 0
 }
 
 // placeable updates the over-target and drain states with their hysteresis
@@ -303,7 +316,11 @@ func (p *Placer) placeable(a *account, rd []reading, prior float64, now time.Tim
 		if r.u >= r.target-p.p.OverBand {
 			exitOver = false
 		}
-		left := (r.ceiling - r.u) * a.capacityOf(r)
+		k := a.capacityOf(r)
+		if k == 0 {
+			continue // unknown: nothing to project against yet
+		}
+		left := (r.ceiling - r.u) * k
 		horizon := p.p.Horizon
 		if r.credit() {
 			// Unused credit is lost at the refresh, so a credit window drains
@@ -334,9 +351,9 @@ func (p *Placer) placeable(a *account, rd []reading, prior float64, now time.Tim
 }
 
 // fresh reports whether the fresh ramp applies to a: added while running,
-// with no reading yet, within FreshWindow of being added.
+// not yet sighted, within FreshWindow of being added.
 func (p *Placer) fresh(a *account, now time.Time) bool {
-	return p.p.FreshRamp >= 0 && !a.read && !a.born.IsZero() && now.Sub(a.born) < p.p.FreshWindow
+	return p.p.FreshRamp >= 0 && !a.sighted() && !a.born.IsZero() && now.Sub(a.born) < p.p.FreshWindow
 }
 
 // Route picks the candidate that serves req and updates the ledger. Each
@@ -487,17 +504,18 @@ func (p *Placer) serve(c *cand, s *session, now time.Time) {
 // reading.
 //
 // An unread account is taken as empty at its prior capacity with no burn, so
-// its pace is the largest of its tier. That can be wrong the unsafe way: a
-// re-added account already spent, or a weight left at its default. So a new
-// account takes at most FreshRamp sessions blind while another account of
-// the tier can take them; its first reading lifts the limit.
+// its pace is the largest of its tier; a window of unknown capacity does not
+// limit it at all. That can be wrong the unsafe way: a re-added account
+// already spent, or a weight left at its default. So a new account takes at
+// most FreshRamp sessions blind while another account of the tier can take
+// them; a reading, and a capacity for each window, lift the limit.
 func (p *Placer) place(now time.Time, view []cand, best int) (int, bool) {
 	j := p.sampleWeights(now, view, best)
 	return j, p.countBlind(&view[j], now)
 }
 
 func (p *Placer) countBlind(c *cand, now time.Time) bool {
-	if c.acc.read {
+	if c.acc.sighted() {
 		return false
 	}
 	c.acc.blind++
