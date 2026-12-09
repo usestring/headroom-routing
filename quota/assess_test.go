@@ -113,7 +113,7 @@ func TestAssessRefusesReadingsThatCannotAuthorize(t *testing.T) {
 			r.Windows[1].Used, r.Windows[1].ResetsAt, r.Windows[1].Length = 0, time.Time{}, 0
 		}, ReasonUnread},
 		{"negative length", func(r *Reading) { r.Windows[1].Length = -hour }, ReasonUnread},
-		{"reset beyond its length", func(r *Reading) { r.Windows[1].ResetsAt = epoch.Add(200 * hour) }, ReasonUnread},
+		{"reset beyond its length", func(r *Reading) { r.Windows[1].ResetsAt = epoch.Add(200 * hour) }, ReasonOK},
 		{"three minutes old", func(r *Reading) { r.Windows[1].ObservedAt = epoch.Add(-3 * time.Minute) }, ReasonStale},
 		{"an hour ahead", func(r *Reading) { r.Windows[1].ObservedAt = epoch.Add(hour) }, ReasonStale},
 		{"reset since the reading", func(r *Reading) { r.Windows[1].ResetsAt = epoch }, ReasonStale},
@@ -139,6 +139,65 @@ func TestAssessRefusesReadingsThatCannotAuthorize(t *testing.T) {
 				t.Fatalf("Assess = %+v, want reason %q", st, tc.reason)
 			}
 		})
+	}
+}
+
+// A window refills at least once a Length, so a reset reported later than
+// that after the reading is read as exactly one Length after it.
+func TestAssessReadsAResetBeyondItsLengthAsOneLength(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		w     Window
+		reset time.Time // the reset the standing carries
+		want  Reason
+	}{
+		{"a day beyond", budget(0.2, week+24*hour), epoch.Add(week), ReasonOK},
+		{"rounded up by seconds", budget(0.2, week+30*time.Second), epoch.Add(week), ReasonOK},
+		{"exactly one length", budget(0.2, week), epoch.Add(week), ReasonOK},
+		// The whole period ahead keeps the widest reserve, 15%.
+		{"inside the reserve a whole period ahead", budget(0.86, 200*hour), epoch.Add(week), ReasonReserve},
+		{"measured from the observation", func() Window {
+			w := budget(0.2, week)
+			w.ObservedAt = epoch.Add(-time.Minute)
+			return w
+		}(), epoch.Add(week - time.Minute), ReasonOK},
+		{"still stale", func() Window {
+			w := budget(0.2, week)
+			w.ObservedAt = epoch.Add(-3 * time.Minute)
+			return w
+		}(), epoch.Add(week - 3*time.Minute), ReasonStale},
+		{"unknown length is not clamped", func() Window {
+			w := budget(0.2, 200*hour)
+			w.Length = 0
+			return w
+		}(), epoch.Add(200 * hour), ReasonOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Reading{Account: "a", Windows: []Window{burst(0.1, 5*hour), tc.w}}
+			st := Assess(r, epoch, required())
+			if st.Reason != tc.want || !st.Windows[1].ResetsAt.Equal(tc.reset) {
+				t.Fatalf("Assess = %+v, window reset %v; want %q resetting at %v",
+					st, st.Windows[1].ResetsAt, tc.want, tc.reset)
+			}
+			if tc.want != ReasonOK || tc.w.Length == 0 {
+				return
+			}
+			// It stands exactly as a reading resetting there would.
+			exact := r
+			exact.Windows = []Window{r.Windows[0], tc.w}
+			exact.Windows[1].ResetsAt = tc.reset
+			want := Assess(exact, epoch, required())
+			if st.Windows[1].Ceiling != want.Windows[1].Ceiling || st.Expiring != want.Expiring ||
+				!st.ResetsAt.Equal(want.ResetsAt) {
+				t.Fatalf("Assess = %+v, want %+v", st, want)
+			}
+		})
+	}
+	// The reading itself is left as read.
+	r := Reading{Windows: []Window{budget(0.2, 200*hour)}}
+	Assess(r, epoch, DefaultPolicy())
+	if !r.Windows[0].ResetsAt.Equal(epoch.Add(200 * hour)) {
+		t.Fatalf("the reading's reset was changed to %v", r.Windows[0].ResetsAt)
 	}
 }
 
