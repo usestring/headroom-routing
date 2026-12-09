@@ -1,0 +1,136 @@
+{
+  "generated": "node conformance/plan/generate.mjs; do not edit by hand",
+  "kind": "scores",
+  "cases": [
+    {
+      "name": "equal",
+      "why": "Equal scores compare equal.",
+      "a": {
+        "blockedRequests": 1, "expiredWeeklyUnits": 2, "earlyExpiryUnitMinutes": 3, "sessionExposure": 4.5,
+        "admissionPressure": 6.5
+      },
+      "b": {
+        "blockedRequests": 1, "expiredWeeklyUnits": 2, "earlyExpiryUnitMinutes": 3, "sessionExposure": 4.5,
+        "admissionPressure": 6.5
+      },
+      "want": 0
+    },
+    {
+      "name": "blocked-dominates",
+      "why": "One predicted block cannot be bought off with less waste or pressure.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 100, "earlyExpiryUnitMinutes": 100, "sessionExposure": 100,
+        "admissionPressure": 100
+      },
+      "b": {
+        "blockedRequests": 1, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+        "admissionPressure": 0
+      },
+      "want": -1
+    },
+    {
+      "name": "waste-before-lateness",
+      "why": "Expired budget units outrank how late quota expires.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 1, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+        "admissionPressure": 0
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 999, "sessionExposure": 999,
+        "admissionPressure": 999
+      },
+      "want": 1
+    },
+    {
+      "name": "lateness-before-exposure",
+      "why": "Early-expiry unit-minutes outrank burst exposure.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 2, "sessionExposure": 0,
+        "admissionPressure": 0
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 1, "sessionExposure": 999,
+        "admissionPressure": 999
+      },
+      "want": 1
+    },
+    {
+      "name": "exposure-before-pressure",
+      "why": "Burst exposure outranks admission pressure.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 0
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0.5,
+        "admissionPressure": 999
+      },
+      "want": 1
+    },
+    {
+      "name": "pressure-last",
+      "why": "Admission pressure decides the remaining ties.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 0.25
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 0.5
+      },
+      "want": -1
+    },
+    {
+      "name": "exposure-within-tolerance",
+      "why": "Exposures within 1e-9 tie and fall through to pressure.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1.0000000005,
+        "admissionPressure": 2
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 1
+      },
+      "want": 1
+    },
+    {
+      "name": "exposure-beyond-tolerance",
+      "why": "Exposures further apart than 1e-9 decide.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1.00000001,
+        "admissionPressure": 1
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 2
+      },
+      "want": 1
+    },
+    {
+      "name": "pressure-within-tolerance",
+      "why": "Pressures within 1e-9 tie.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 3.0000000005
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 0, "earlyExpiryUnitMinutes": 0, "sessionExposure": 1,
+        "admissionPressure": 3
+      },
+      "want": 0
+    },
+    {
+      "name": "integers-have-no-tolerance",
+      "why": "Integer fields differing by one decide.",
+      "a": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 3, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+        "admissionPressure": 0
+      },
+      "b": {
+        "blockedRequests": 0, "expiredWeeklyUnits": 2, "earlyExpiryUnitMinutes": 0, "sessionExposure": 0,
+        "admissionPressure": 0
+      },
+      "want": 1
+    }
+  ]
+}

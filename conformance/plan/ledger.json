@@ -1,0 +1,1493 @@
+{
+  "generated": "node conformance/plan/generate.mjs; do not edit by hand",
+  "kind": "ledger",
+  "windows": { "session": { "kind": "burst", "length": 300 }, "weekly": { "kind": "budget", "length": 10080 } },
+  "cases": [
+    {
+      "name": "idle-agent-reserves-estimate",
+      "why": "An idle agent reserves its whole estimate.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 20, "sessionUnits": 20, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "spend-moves-to-unreported",
+      "why": "Local spend moves future reserve into unreported spend.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 20, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "windows-acknowledge-independently",
+      "why": "One report can acknowledge the burst window alone.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 15, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "both-windows-acknowledged",
+      "why": "Spend both windows include is no longer pending.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"], "weekly": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 15, "weeklyUnits": 15 }
+        }
+      ]
+    },
+    {
+      "name": "completion-retains-spent",
+      "why": "Completion releases future work but keeps spent, unreported charges.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 0, "sessionUnits": 5, "weeklyUnits": 5 }
+        }
+      ]
+    },
+    {
+      "name": "completed-reconciled",
+      "why": "A completed agent is fully reconciled once both windows include its spend.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"], "weekly": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 0, "sessionUnits": 0, "weeklyUnits": 0 }
+        }
+      ]
+    },
+    {
+      "name": "cancellation-releases",
+      "why": "Completion before any spend releases the estimate.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 0, "sessionUnits": 0, "weeklyUnits": 0 }
+        }
+      ]
+    },
+    {
+      "name": "burst-reset-drops-old-spend",
+      "why": "A burst reset drops old unreported burst spend but keeps future work and budget spend.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 600, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 15, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "budget-reset-drops-old-spend",
+      "why": "A budget reset drops old budget spend but keeps future work and burst spend.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 20160, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 20, "weeklyUnits": 15 }
+        }
+      ]
+    },
+    {
+      "name": "both-resets-keep-future",
+      "why": "After both resets only future work remains.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 600, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 20160, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 15, "weeklyUnits": 15 }
+        }
+      ]
+    },
+    {
+      "name": "overspend-is-debt",
+      "why": "Spending above the estimate immediately increases debt.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 25, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 25, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 0, "sessionUnits": 25, "weeklyUnits": 25 }
+        }
+      ]
+    },
+    {
+      "name": "revise-up",
+      "why": "A revised estimate can raise the future reservation.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "revise",
+          "input": { "agentId": "agent", "futureUnits": 30 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 30, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 30, "sessionUnits": 35, "weeklyUnits": 35 }
+        }
+      ]
+    },
+    {
+      "name": "revise-down",
+      "why": "A revised estimate can lower the future reservation.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "revise",
+          "input": { "agentId": "agent", "futureUnits": 2 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 2, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 2, "sessionUnits": 7, "weeklyUnits": 7 }
+        }
+      ]
+    },
+    {
+      "name": "launch-retry-idempotent",
+      "why": "A launch retry with the same values changes nothing.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "launch-retry-after-spend",
+      "why": "A launch retry after spend cannot recreate the original reserve.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 20, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "spend-retry-idempotent",
+      "why": "A spend retry with the same values changes nothing.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "spend-retry-after-ack",
+      "why": "A spend retry after acknowledgment cannot recreate unreported debt.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 15, "sessionUnits": 15, "weeklyUnits": 20 }
+        }
+      ]
+    },
+    {
+      "name": "spend-retry-after-completion",
+      "why": "A spend retry after completion is still idempotent.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "report-retry-idempotent",
+      "why": "A repeated acknowledgment changes nothing.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "acknowledge",
+          "input": { "session": ["charge"] },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": true, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "other-subscription-unaffected",
+      "why": "One subscription's reservations do not affect another.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "b", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 0, "sessionUnits": 0, "weeklyUnits": 0 }
+        }
+      ]
+    },
+    {
+      "name": "agents-accumulate",
+      "why": "Several idle agents accumulate reservations.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "reserve",
+          "input": { "id": "second", "subscriptionId": "a", "estimatedUnits": 10 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false },
+                { "id": "second", "subscriptionId": "a", "estimatedUnits": 10, "futureUnits": 10, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "projectedSpend",
+          "input": {
+            "subscription": {
+              "id": "a", "sessionCapacity": 100, "sessionRemaining": 50, "sessionResetAt": 300, "weeklyCapacity": 1000,
+              "weeklyRemaining": 500, "weeklyResetAt": 10080, "sessionBuffer": 10
+            }
+          },
+          "want": { "futureUnits": 30, "sessionUnits": 30, "weeklyUnits": 30 }
+        }
+      ]
+    },
+    {
+      "name": "reject-conflicting-launch",
+      "why": "A launch retry with a different estimate is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 30 },
+          "want": { "error": "conflicting launch retry" }
+        }
+      ]
+    },
+    {
+      "name": "reject-launch-other-subscription",
+      "why": "A launch retry on a different subscription is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "b", "estimatedUnits": 20 },
+          "want": { "error": "conflicting launch retry" }
+        }
+      ]
+    },
+    {
+      "name": "reject-conflicting-spend",
+      "why": "A spend retry with different units is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 6, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": { "error": "conflicting spend retry" }
+        }
+      ]
+    },
+    {
+      "name": "reject-spend-other-reset",
+      "why": "A spend retry with a different reset is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 15, "completed": false }
+              ],
+              "charges": [
+                {
+                  "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080,
+                  "sessionIncluded": false, "weeklyIncluded": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 600, "weeklyResetAt": 10080
+          },
+          "want": { "error": "conflicting spend retry" }
+        }
+      ]
+    },
+    {
+      "name": "reject-unknown-charge-ack",
+      "why": "Acknowledging an unknown charge is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        { "op": "acknowledge", "input": { "session": ["unknown"] }, "want": { "error": "unknown charge: unknown" } }
+      ]
+    },
+    {
+      "name": "reject-unknown-agent-spend",
+      "why": "Spend for an unknown agent is rejected.",
+      "steps": [
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": { "error": "unknown agent: agent" }
+        }
+      ]
+    },
+    {
+      "name": "reject-negative-revision",
+      "why": "A negative future estimate is rejected.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "revise",
+          "input": { "agentId": "agent", "futureUnits": -1 },
+          "want": { "error": "futureUnits must be a safe integer >= 0" }
+        }
+      ]
+    },
+    {
+      "name": "reject-revise-completed",
+      "why": "A completed agent cannot be revised.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "revise",
+          "input": { "agentId": "agent", "futureUnits": 5 },
+          "want": { "error": "cannot revise a completed agent" }
+        }
+      ]
+    },
+    {
+      "name": "reject-spend-after-completion",
+      "why": "A completed agent cannot accrue new spend.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "complete",
+          "input": { "agentId": "agent" },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 0, "completed": true }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": { "error": "cannot record new spend after completion" }
+        }
+      ]
+    },
+    {
+      "name": "reject-complete-unknown",
+      "why": "Completing an unknown agent is rejected.",
+      "steps": [{ "op": "complete", "input": { "agentId": "missing" }, "want": { "error": "unknown agent: missing" } }]
+    },
+    {
+      "name": "reject-empty-agent-id",
+      "why": "An agent id is required.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": { "error": "agent id is required" }
+        }
+      ]
+    },
+    {
+      "name": "reject-zero-estimate",
+      "why": "An estimate must be at least one unit.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 0 },
+          "want": { "error": "estimatedUnits must be a safe integer >= 1" }
+        }
+      ]
+    },
+    {
+      "name": "reject-zero-spend",
+      "why": "A charge must be at least one unit.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": {
+            "id": "charge", "agentId": "agent", "spentUnits": 0, "sessionResetAt": 300, "weeklyResetAt": 10080
+          },
+          "want": { "error": "spentUnits must be a safe integer >= 1" }
+        }
+      ]
+    },
+    {
+      "name": "reject-negative-reset",
+      "why": "A charge's reset is a minute on the clock.",
+      "steps": [
+        {
+          "op": "reserve",
+          "input": { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20 },
+          "want": {
+            "ledger": {
+              "agents": [
+                { "id": "agent", "subscriptionId": "a", "estimatedUnits": 20, "futureUnits": 20, "completed": false }
+              ],
+              "charges": []
+            }
+          }
+        },
+        {
+          "op": "recordSpend",
+          "input": { "id": "charge", "agentId": "agent", "spentUnits": 5, "sessionResetAt": 300, "weeklyResetAt": -1 },
+          "want": { "error": "weeklyResetAt must be a safe integer >= 0" }
+        }
+      ]
+    }
+  ]
+}
