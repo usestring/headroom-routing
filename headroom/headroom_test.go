@@ -199,3 +199,81 @@ func TestProtectedCapacityRejectsInvalidOptions(t *testing.T) {
 		}
 	}
 }
+
+// The rules headroom applies to a reading before the quota package judges it.
+func TestAssessKeepsHeadroomsReadingRules(t *testing.T) {
+	// A reset more than a period away counts as one period away.
+	far := week(20, 20, 8*24*time.Hour)
+	if st := Assess(far, epoch); !st.Usable || !st.ResetsAt.Equal(epoch.Add(8*24*time.Hour)) ||
+		st.Score != WindowScore(st.Headroom, 7*24*time.Hour) {
+		t.Fatalf("a reset beyond its period = %+v", st)
+	}
+	// A reading a minute old whose reset is a whole period from the call.
+	old := week(20, 20, 7*24*time.Hour)
+	old.ObservedAt = epoch.Add(-time.Minute)
+	if st := Assess(old, epoch); !st.Usable {
+		t.Fatalf("a reading a minute old = %+v", st)
+	}
+	// A used window without a reset has passed its reset.
+	passed := week(20, 20, 7*24*time.Hour)
+	passed.Windows[FiveHour] = Window{Utilization: used(20)}
+	if st := Assess(passed, epoch); st.Usable || st.Reason != "stale" || st.Window != FiveHour {
+		t.Fatalf("a used window without a reset = %+v", st)
+	}
+	// A stale reading is stale even when it lacks a window.
+	stale := week(20, 20, 7*24*time.Hour)
+	stale.ObservedAt = epoch.Add(-3 * time.Minute)
+	delete(stale.Windows, SevenDay)
+	if st := Assess(stale, epoch); st.Reason != "stale" {
+		t.Fatalf("a stale reading missing a window = %+v", st)
+	}
+	// A reading observed after the call is stale.
+	future := week(20, 20, 7*24*time.Hour)
+	future.ObservedAt = epoch.Add(time.Second)
+	if st := Assess(future, epoch); st.Reason != "stale" {
+		t.Fatalf("a reading from the future = %+v", st)
+	}
+	// The first window by name that cannot be judged names the reason.
+	first := week(20, 20, 7*24*time.Hour)
+	first.Windows[FiveHour] = Window{Utilization: used(20), ResetsAt: epoch.Add(-time.Minute)}
+	first.Windows[SevenDay] = Window{ResetsAt: epoch.Add(time.Hour)}
+	if st := Assess(first, epoch); st.Reason != "stale" || st.Window != FiveHour {
+		t.Fatalf("a stale window before an unread one = %+v", st)
+	}
+	// Of the refusing windows, the one whose quota returns last names the
+	// reason, with its reset as read.
+	shut := week(100, 100, 6*24*time.Hour)
+	if st := Assess(shut, epoch); st.Reason != "limit" || st.Window != SevenDay ||
+		!st.ResetsAt.Equal(epoch.Add(6*24*time.Hour)) {
+		t.Fatalf("two spent windows = %+v", st)
+	}
+}
+
+// Windows whose headroom is equal in points tie by name, whatever the error
+// in the shares they are computed from.
+func TestAssessTiesInPointsByName(t *testing.T) {
+	u := week(5, 85, 144*time.Hour)
+	u.Windows["seven_day_model"] = Window{Utilization: used(90), ResetsAt: epoch.Add(60 * time.Hour)}
+	st := Assess(u, epoch)
+	if !st.Usable || st.MarginWindow != SevenDay || st.Window != SevenDay || st.Margin != st.Headroom {
+		t.Fatalf("Assess = %+v, want the week to win both ties", st)
+	}
+	same := week(5, 50, 42*time.Hour)
+	same.Windows["seven_day_model"] = Window{Utilization: used(50), ResetsAt: epoch.Add(42 * time.Hour)}
+	if st := Assess(same, epoch); st.Window != SevenDay {
+		t.Fatalf("Assess = %+v, want the week to win a tied score", st)
+	}
+}
+
+func TestCeilingFollowsTheTaper(t *testing.T) {
+	for _, tc := range []struct {
+		left time.Duration
+		want float64
+	}{
+		{7 * 24 * time.Hour, 85}, {42 * time.Hour, 92.5}, {0, 95}, {8 * 24 * time.Hour, 85}, {-time.Hour, 95},
+	} {
+		if got := Ceiling(tc.left, 7*24*time.Hour); got != tc.want {
+			t.Errorf("Ceiling(%v) = %v, want %v", tc.left, got, tc.want)
+		}
+	}
+}
