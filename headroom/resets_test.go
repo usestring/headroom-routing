@@ -141,3 +141,47 @@ func TestResetForecastCustomWeeklyWindow(t *testing.T) {
 		})
 	}
 }
+
+// The five-hour window refills all day, so its pace never makes a reset worth
+// redeeming early.
+func TestResetForecastIgnoresTheFiveHourWindow(t *testing.T) {
+	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	// At its pace the five-hour window reaches its limit an hour from now,
+	// after the offer expires and before it refills.
+	short, weekly := 50.0, 10.0
+	reading := Usage{ObservedAt: now, Windows: map[string]Window{
+		FiveHour: {Utilization: &short, ResetsAt: now.Add(4 * time.Hour)},
+		SevenDay: {Utilization: &weekly, ResetsAt: now.Add(60 * time.Hour)},
+	}}
+	offer := ResetOffer{ID: "reset", AccountID: "account", ExpiresAt: now.Add(30 * time.Minute)}
+	if got := RecommendReset(now, "claude", map[string]Usage{"account": reading}, []ResetOffer{offer}); got != nil {
+		t.Fatalf("got %+v, want none", got)
+	}
+}
+
+func TestResetNeedsAReadingObservedBeforeTheCall(t *testing.T) {
+	now := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	short, weekly := 20.0, 100.0
+	for _, tc := range []struct {
+		name     string
+		observed time.Time
+		want     bool
+	}{
+		{name: "now", observed: now, want: true},
+		{name: "a minute ago", observed: now.Add(-time.Minute), want: true},
+		{name: "after the call", observed: now.Add(time.Second)},
+		{name: "unknown", observed: time.Time{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reading := Usage{ObservedAt: tc.observed, Windows: map[string]Window{
+				FiveHour: {Utilization: &short, ResetsAt: now.Add(3 * time.Hour)},
+				SevenDay: {Utilization: &weekly, ResetsAt: now.Add(60 * time.Hour)},
+			}}
+			offer := ResetOffer{ID: "reset", AccountID: "account", ExpiresAt: now.Add(24 * time.Hour)}
+			got := RecommendReset(now, "claude", map[string]Usage{"account": reading}, []ResetOffer{offer})
+			if (got != nil) != tc.want {
+				t.Fatalf("got %+v, want recommendation: %v", got, tc.want)
+			}
+		})
+	}
+}

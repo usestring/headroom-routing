@@ -23,5 +23,6 @@
 // upstream's quota format. Translating readings, persistence, replica
 // sharing and telemetry belong to the application that imports it.
 //
-// Status: types only. See docs/design/go-consolidation.md.
+// Status: RecommendReset is implemented. Each subpackage states its own
+// status. See docs/design/go-consolidation.md.
 package supply
