@@ -14,14 +14,15 @@ import (
 // ended at or before now (expired, with ResetsAt its end), and r must report
 // at least one window, every Required one and no name twice (unread).
 //
-// Each window then gets the first of these reasons that applies, in order:
+// A reset more than one Length after the window's observation is read as
+// exactly one Length after it, since the window refills at least that often;
+// the window's standing carries that reset. Each window then gets the first
+// of these reasons that applies, in order:
 //
 //   - unread: its share is unknown, it carries no observation time, or it
 //     has started but gives no reset.
 //   - stale: it was observed outside p.Freshness, or its reset passed after
 //     it was observed, so its use now is unknown.
-//   - unread: its reset lies more than one Length (plus MaxSkew) after its
-//     observation, which no consistent reading can.
 //   - limit, reserve, reserved_capacity: it is spent, inside the Taper's
 //     reserve, or inside the capacity p.Reserved protects.
 //
@@ -128,8 +129,13 @@ func complete(r Reading, required []string) bool {
 // lost: its reset, the end of its whole Length for a window not yet
 // started, or the subscription's end if that comes first.
 func (p Policy) window(w Window, expires, now time.Time) (ws WindowStanding, deadline time.Time) {
-	ws = WindowStanding{Window: w, Ceiling: math.NaN(), Headroom: math.NaN(), ProjectedUnused: math.NaN()}
 	started := !w.ResetsAt.IsZero()
+	if started && w.Length > 0 && !w.ObservedAt.IsZero() && w.ResetsAt.Sub(w.ObservedAt) > w.Length {
+		// A window refills at least once a period, so a later reset, such as
+		// one an upstream rounds up, cannot be the one that comes first.
+		w.ResetsAt = w.ObservedAt.Add(w.Length)
+	}
+	ws = WindowStanding{Window: w, Ceiling: math.NaN(), Headroom: math.NaN(), ProjectedUnused: math.NaN()}
 	switch {
 	case math.IsNaN(w.Used) || math.IsInf(w.Used, 0) || w.Used < 0, w.ObservedAt.IsZero(), w.Length < 0,
 		!started && (w.Used != 0 || w.Length == 0):
@@ -138,11 +144,6 @@ func (p Policy) window(w Window, expires, now time.Time) (ws WindowStanding, dea
 	case w.ObservedAt.After(now.Add(p.Freshness.MaxSkew)), now.Sub(w.ObservedAt) > p.Freshness.MaxAge,
 		started && !w.ResetsAt.After(now):
 		ws.Reason = ReasonStale
-		return ws, time.Time{}
-	case started && w.Length > 0 && w.ResetsAt.Sub(w.ObservedAt) > w.Length+p.Freshness.MaxSkew:
-		// No consistent reading resets more than one period after it was
-		// taken: the Length the caller gave is wrong for this window.
-		ws.Reason = ReasonUnread
 		return ws, time.Time{}
 	}
 
