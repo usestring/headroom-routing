@@ -448,6 +448,9 @@ func TestBench(t *testing.T) {
 		{"a reset already passed", Attempt{Failure: FailureRateLimited, ResetsAt: t0.Add(-time.Minute)}, hour, t0.Add(15 * time.Minute)},
 		{"no reset under a shorter cap", Attempt{Failure: FailureRateLimited}, Weights{MaxBench: 10 * time.Minute}, t0.Add(10 * time.Minute)},
 		{"a refused credential", Attempt{Failure: FailureRefused}, Weights{}, t0.Add(30 * time.Minute)},
+		{"an empty prepaid key until its refresh", Attempt{Failure: FailureRefused, ResetsAt: t0.Add(20 * time.Minute)}, hour, t0.Add(20 * time.Minute)},
+		{"an empty prepaid key, capped", Attempt{Failure: FailureRefused, ResetsAt: t0.Add(9 * day)}, hour, t0.Add(time.Hour)},
+		{"a refresh already passed", Attempt{Failure: FailureRefused, ResetsAt: t0.Add(-time.Minute)}, hour, t0.Add(30 * time.Minute)},
 		{"the work failed", Attempt{Failure: FailureWork}, hour, time.Time{}},
 		{"it succeeded", Attempt{}, hour, time.Time{}},
 	} {
@@ -475,6 +478,151 @@ func TestCanFallback(t *testing.T) {
 	} {
 		if got := CanFallback(tc.a, tc.stage); got != tc.want {
 			t.Errorf("%s: CanFallback = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// credit is a monthly credit window used as given, refreshing in left.
+func credit(used float64, left time.Duration) quota.WindowStanding {
+	return quota.WindowStanding{Window: quota.Window{Name: "credit", Kind: quota.Credit, Used: used, Length: 30 * day, ResetsAt: t0.Add(left)}}
+}
+
+// prepaidKey is a usable Key destination whose credit stands as given.
+func prepaidKey(id string, ws ...quota.WindowStanding) Destination {
+	d := account(id, ws...)
+	d.Kind = Key
+	return d
+}
+
+// A Key with a Credit window ranks with the free destinations by its
+// standing; one without stays paid, and a spent one waits for its refresh.
+func TestChoosePrepaidKey(t *testing.T) {
+	metered := Destination{ID: "metered", Kind: Key}
+	prepaid := prepaidKey("prepaid", credit(0.2, 10*day))
+	hot := account("hot", budget(0.9, day))
+	c := NewSelector(Weights{}).Choose([]Destination{metered, hot, prepaid}, t0)
+	if want := []string{"prepaid", "hot", "metered"}; c.ID != "prepaid" || !slices.Equal(c.Order, want) {
+		t.Fatalf("choice %+v, want prepaid with order %v", c, want)
+	}
+	if w := NewSelector(Weights{}).weight(prepaid, t0); math.Abs(w-NewSelector(Weights{}).weight(account("a", credit(0.2, 10*day)), t0)) > 1e-12 {
+		t.Fatalf("prepaid key weight %v, want an account's on the same window", w)
+	}
+	// Two free destinations share launches by their room, the key's credit
+	// counted like an account's quota.
+	if got := counts(t, NewSelector(Weights{}), 100, prepaid, account("open", budget(0.2, 0))); got["prepaid"] == 0 || got["open"] == 0 {
+		t.Fatalf("split %v, want both a prepaid key and an account taking work", got)
+	}
+	near := prepaidKey("near", credit(0.9, 10*day))
+	if got := NewSelector(Weights{}).Choose([]Destination{near, account("open", budget(0.2, 0))}, t0); got.ID != "open" {
+		t.Fatalf("chose %s, want a prepaid key near its limit after free room", got.ID)
+	}
+	if got := NewSelector(Weights{}).Choose([]Destination{metered, near}, t0); got.ID != "near" {
+		t.Fatalf("chose %s, want prepaid credit near its limit before a metered key", got.ID)
+	}
+	labelled := prepaid
+	labelled.Paid = true
+	if got := NewSelector(Weights{}).Choose([]Destination{labelled, hot}, t0); got.ID != "hot" {
+		t.Fatalf("chose %s, want a key marked Paid ordered as paid", got.ID)
+	}
+	spent := Destination{ID: "spent", Kind: Key, Standing: quota.Standing{Reason: quota.ReasonLimit, Windows: []quota.WindowStanding{
+		{Window: credit(1, 3*day).Window, Reason: quota.ReasonLimit},
+	}}}
+	if got := NewSelector(Weights{}).Choose([]Destination{spent}, t0); got.ID != "" || !got.RetryAt.Equal(t0.Add(3*day)) {
+		t.Fatalf("choice %+v, want none until the key's refresh", got)
+	}
+	if got := NewSelector(Weights{}).Choose([]Destination{spent, metered}, t0); got.ID != "metered" {
+		t.Fatalf("chose %s, want the metered key past a spent prepaid one", got.ID)
+	}
+}
+
+// An Account whose spent windows still serve on overage stays eligible, as
+// paid; one whose overage is off or unknown waits for its reset.
+func TestChooseOverage(t *testing.T) {
+	spent := func(id string, o quota.Overage) Destination {
+		return Destination{ID: id, Kind: Account, Overage: o, Standing: quota.Standing{Reason: quota.ReasonLimit, Windows: []quota.WindowStanding{
+			{Window: quota.Window{Name: "week", Kind: quota.Budget, Used: 1, ResetsAt: t0.Add(day)}, Reason: quota.ReasonLimit},
+		}}}
+	}
+	for _, tc := range []struct {
+		o    quota.Overage
+		want string
+	}{
+		{quota.OverageInUse, "spent"},
+		{quota.OverageAvailable, "spent"},
+		{quota.OverageOff, ""},
+		{quota.OverageUnknown, ""},
+	} {
+		if got := NewSelector(Weights{}).Choose([]Destination{spent("spent", tc.o)}, t0); got.ID != tc.want {
+			t.Errorf("overage %d: chose %q, want %q", tc.o, got.ID, tc.want)
+		}
+	}
+	if got := NewSelector(Weights{}).Choose([]Destination{spent("spent", quota.OverageInUse), account("hot", budget(0.95, day))}, t0); got.ID != "hot" {
+		t.Fatalf("chose %s, want free quota near its limit before billed overage", got.ID)
+	}
+	stale := spent("stale", quota.OverageInUse)
+	stale.Standing.Reason = quota.ReasonStale
+	if got := NewSelector(Weights{}).Choose([]Destination{stale}, t0); got.ID != "" {
+		t.Fatalf("chose %s, want a stale reading to hold whatever its overage", got.ID)
+	}
+}
+
+func TestOrderStages(t *testing.T) {
+	names := func(ss []Stage) []string {
+		out := make([]string, len(ss))
+		for i, s := range ss {
+			out[i] = s.Name
+		}
+		return out
+	}
+	pool := Stage{Name: "pool"}
+	own := Stage{Name: "own"}
+	credit := Stage{Name: "credit", UnitPrice: 3, Lapsing: true}
+	large := Stage{Name: "large", UnitPrice: 15}
+	small := Stage{Name: "small", UnitPrice: 3}
+	smallToo := Stage{Name: "small-too", UnitPrice: 3}
+	unpriced := Stage{Name: "unpriced", UnitPrice: math.NaN()}
+	for _, tc := range []struct {
+		name   string
+		stages []Stage
+		units  float64
+		want   []string
+	}{
+		{"free stages keep their order", []Stage{own, pool}, 100, []string{"own", "pool"}},
+		{"billed after free", []Stage{large, pool, small}, 100, []string{"pool", "small", "large"}},
+		{"lapsing credit with the free", []Stage{large, credit, pool}, 100, []string{"credit", "pool", "large"}},
+		{"cheaper model first", []Stage{pool, large, small}, 100, []string{"pool", "small", "large"}},
+		{"ties keep their order", []Stage{smallToo, small}, 100, []string{"small-too", "small"}},
+		{"no estimate orders by price", []Stage{large, small}, 0, []string{"small", "large"}},
+		{"an infinite estimate orders by price", []Stage{large, small}, math.Inf(1), []string{"small", "large"}},
+		{"an unpriced stage last", []Stage{unpriced, large, pool}, 100, []string{"pool", "large", "unpriced"}},
+		{"none", nil, 100, []string{}},
+	} {
+		in := slices.Clone(tc.stages)
+		if got := names(OrderStages(tc.stages, tc.units)); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: order %v, want %v", tc.name, got, tc.want)
+		}
+		if !slices.EqualFunc(in, tc.stages, func(a, b Stage) bool { return a.Name == b.Name }) {
+			t.Errorf("%s: OrderStages modified its input", tc.name)
+		}
+	}
+}
+
+func TestAffordable(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		left, minimum float64
+		want          bool
+	}{
+		{"enough left", 9, 1, true},
+		{"exactly the minimum", 1, 1, true},
+		{"under the minimum", 0.5, 1, false},
+		{"overspent", -2, 1, false},
+		{"no budget", math.Inf(1), 1, true},
+		{"no minimum", 0, 0, true},
+		{"an unknown amount left", math.NaN(), 1, false},
+	} {
+		if got := Affordable(tc.left, tc.minimum); got != tc.want {
+			t.Errorf("%s: Affordable(%v, %v) = %v, want %v", tc.name, tc.left, tc.minimum, got, tc.want)
 		}
 	}
 }

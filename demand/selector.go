@@ -29,10 +29,14 @@ func NewSelector(w Weights) *Selector {
 // Choose picks the destination for one launch among dests, whose IDs must be
 // unique.
 //
-// Benched destinations, unusable Accounts and Pools whose supplier refuses
-// the consumer are not eligible. The rest fall in three tiers, tried in
-// order: free destinations with room; free ones at or past MaxUtilization in
-// any window, or working inside their reserve; and paid ones. Within a tier
+// Benched destinations, unusable Accounts and prepaid Keys, and Pools whose
+// supplier refuses the consumer are not eligible, except that an Account
+// whose spent windows still serve on overage stays eligible as paid. The
+// rest fall in three tiers, tried in order: free destinations with room;
+// free ones at or past MaxUtilization in any window, or working inside their
+// reserve; and paid ones. A prepaid Key, one whose Standing carries a
+// quota.Credit window, is free: its credit lapses unspent at the refresh,
+// so it ranks with the Accounts by its standing. Any other Key is paid. Within a tier
 // it is smooth weighted round-robin: every candidate accrues its weight, the
 // highest running total wins and pays back the tier's total weight, so a
 // destination with twice the weight wins twice as often without taking two
@@ -44,7 +48,7 @@ func NewSelector(w Weights) *Selector {
 // A destination's weight is the room it has left, so the field drains toward
 // its limits together rather than one at a time:
 //
-//   - an Account weighs one less its fullest live window's share used, plus
+//   - an Account or a prepaid Key weighs one less its fullest live window's share used, plus
 //     paceGain times how far its fullest budget window sits under the linear
 //     plan for its Length (negative when over plan), times a burst factor
 //     that is 1 up to BurstKnee on its fullest burst window and falls
@@ -123,7 +127,8 @@ func (s *Selector) blocked(d Destination, now time.Time) (Reason, time.Time, boo
 	switch {
 	case d.BenchedUntil.After(now):
 		return ReasonBenched, d.BenchedUntil, true
-	case d.Kind == Account && !d.Standing.Usable:
+	case d.Kind == Account && !d.Standing.Usable && !onOverage(d),
+		d.Kind == Key && prepaid(d) && !d.Standing.Usable:
 		return standingReason(d.Standing), refusedUntil(d.Standing, now), true
 	case d.Kind == Pool && d.Budget != nil && !d.Budget.Unlimited && d.Budget.RetryAt.After(now):
 		return ReasonBudget, d.Budget.RetryAt, true
@@ -134,7 +139,7 @@ func (s *Selector) blocked(d Destination, now time.Time) (Reason, time.Time, boo
 // tier is 0 for a free destination with room, 1 for a free one near its
 // limit or inside its reserve, and 2 for a paid one.
 func (s *Selector) tier(d Destination, now time.Time) int {
-	if d.Paid || d.Kind == Key {
+	if d.Paid || (d.Kind == Key && !prepaid(d)) || (d.Kind == Account && !d.Standing.Usable) {
 		return 2
 	}
 	peak, known := math.Inf(-1), false
@@ -145,7 +150,7 @@ func (s *Selector) tier(d Destination, now time.Time) int {
 				peak, known = max(peak, w.Used), true
 			}
 		}
-	case d.Kind == Account:
+	case d.Kind == Account, d.Kind == Key:
 		if d.Standing.InReserve {
 			return 1
 		}
@@ -172,6 +177,18 @@ func (s *Selector) weight(d Destination, now time.Time) float64 {
 		w *= d.Bias
 	}
 	return max(w, minWeight)
+}
+
+// prepaid reports whether a Key's standing carries a credit allowance.
+func prepaid(d Destination) bool {
+	return slices.ContainsFunc(d.Standing.Windows, func(w quota.WindowStanding) bool { return w.Kind == quota.Credit })
+}
+
+// onOverage reports whether an Account refused only for a spent window still
+// serves, billed as overage.
+func onOverage(d Destination) bool {
+	return d.Standing.Reason == quota.ReasonLimit &&
+		(d.Overage == quota.OverageAvailable || d.Overage == quota.OverageInUse)
 }
 
 func accountWeight(ws []quota.WindowStanding, now time.Time, knee float64) float64 {
@@ -257,8 +274,14 @@ func live(w quota.Window, now time.Time) bool {
 // when the failure does not bench it. A rate limit benches it until the reset
 // it reported, or for 15 minutes when it reported none still ahead. A refused
 // credential sits out 30 minutes: nothing about a refusal expires by itself,
-// but a repaired credential should rejoin without a restart. MaxBench caps
-// every bench, so a distant reset does not shrink the field for days.
+// but a repaired credential should rejoin without a restart. A prepaid key
+// refused for an empty balance sits out until its refresh when the caller
+// knows it and reports it as ResetsAt. MaxBench caps every bench, so a
+// distant reset does not shrink the field for days.
+//
+// An Account that keeps serving on overage past its spent windows has not
+// failed, so the caller reports no failure and it is not benched; only its
+// overage running out is a rate limit or a refusal.
 func Bench(a Attempt, w Weights, now time.Time) time.Time {
 	longest := now.Add(w.resolved().MaxBench)
 	var until time.Time
@@ -269,7 +292,10 @@ func Bench(a Attempt, w Weights, now time.Time) time.Time {
 			until = now.Add(15 * time.Minute)
 		}
 	case FailureRefused:
-		until = now.Add(30 * time.Minute)
+		until = a.ResetsAt
+		if !until.After(now) {
+			until = now.Add(30 * time.Minute)
+		}
 	default:
 		return time.Time{}
 	}

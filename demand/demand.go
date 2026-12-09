@@ -23,7 +23,8 @@ const (
 	Pool Kind = iota + 1
 	// Account is a subscription the client holds itself.
 	Account
-	// Key is a pay-per-use credential.
+	// Key is an API credential: pay-per-use, or prepaid when its Standing
+	// carries a quota.Credit window.
 	Key
 )
 
@@ -34,10 +35,14 @@ type Destination struct {
 	// Provider labels the upstream the destination reaches; it is opaque.
 	Provider string
 	// Paid marks a destination whose use is billed rather than drawn from
-	// prepaid quota.
+	// prepaid quota. A prepaid Key leaves it false.
 	Paid bool
-	// Standing is the client's own reading of an Account.
+	// Standing is the client's own reading of an Account, or of a prepaid
+	// Key's credit as a quota.Credit window.
 	Standing quota.Standing
+	// Overage is whether an Account pays for requests past its spent
+	// windows. One that still serves on overage stays eligible, as paid.
+	Overage quota.Overage
 	// Report and Budget are what a Pool's supplier publishes; nil when not
 	// read.
 	Report *quota.PoolReport
@@ -133,16 +138,27 @@ type Attempt struct {
 	Failure     Failure
 	// StartedWork is true once the attempt did work a retry would repeat.
 	StartedWork bool
-	// ResetsAt is the window reset a rate limit reported; zero when none.
+	// ResetsAt is the window reset a rate limit reported, or the refresh of
+	// a prepaid key refused for an empty balance; zero when none.
 	ResetsAt time.Time
 }
 
 // Stage is one step of a fallback chain. A chain exhausts each stage's
-// destinations before the next; paid stages belong last.
+// destinations before the next; paid stages belong last, in OrderStages'
+// order.
 type Stage struct {
 	Name         string
 	Destinations []string
 	// Resume lets the stage take over an attempt that started work, for a
 	// caller that can resume from a checkpoint.
 	Resume bool
+	// UnitPrice is what the stage bills per unit of work, in the caller's
+	// currency and units; 0 for a stage drawn from prepaid quota. A caller
+	// that accepts a cheaper model on a billed stage passes the stage once
+	// per model, each at its own price.
+	UnitPrice float64
+	// Lapsing marks prepaid credit that is lost unspent at its refresh.
+	// Spending it costs nothing more than leaving it, so the stage orders
+	// with the free ones whatever its UnitPrice.
+	Lapsing bool
 }

@@ -280,7 +280,10 @@ capacity in requests for `place.Candidate.Capacity`. A key with no allowance rea
   values keep today's tier-only order.
 - `demand.Stage` gains `UnitPrice` and `Lapsing`; `demand.OrderStages(stages, units)` and
   `demand.Affordable(left, minimum)`. `Selector` ranks a `Key` whose standing has a `Credit` window
-  by that standing instead of as paid; a `Key` without one stays paid.
+  by that standing instead of as paid; a `Key` without one stays paid. `Destination.Overage` keeps an
+  `Account` whose spent windows still serve on overage eligible, as paid, and `Bench` holds a
+  prepaid key refused for an empty balance until the refresh its `Attempt.ResetsAt` reports,
+  within `MaxBench`.
 
 ## What stays private
 
