@@ -5,8 +5,7 @@ offline specification and test oracle; no production selector imports it. Run fr
 root:
 
 ```sh
-bun test ./tests/
-npm test
+go test ./...
 ```
 
 ## What existing OSS provides
@@ -104,7 +103,7 @@ reduce renewed capacity. `retryAt` includes the floor when checking renewed wind
 capacity remains real quota: any unused units still count toward weekly expiry waste. Session
 pressure continues to measure shared commitment, independently of which class incurred it.
 
-`allocateAgent` forwards the access flag and commits the same ledger reservation for either class.
+`plan.Allocate` forwards the access flag and commits the same ledger reservation for either class.
 Repeated accepted launch IDs remain idempotent and never acquire a second reservation. Persist
 reserve configuration alongside account snapshots; replacing the subscription list without these
 optional fields removes the protection, just as omitting a buffer removes that buffer.
@@ -117,7 +116,7 @@ larger objective penalties to sensitive requests. It does not preempt running wo
 capacity, or automatically release it near reset. Callers may recompute reserve settings between
 decisions using their own demand estimates; the forecast holds the supplied floor fixed.
 
-`src/reservations.mjs` models the ledger with immutable transitions:
+`demand/plan/ledger.go` models the ledger with immutable transitions:
 
 1. `reserveAgent`: reserve the full estimate before launching, including for idle agents. Retries
    with the same id are idempotent; conflicting retries fail.
@@ -195,7 +194,7 @@ They are not charged twice through the ledger.
 
 ## How the reference implementation computes a choice
 
-`src/model.mjs` uses memoized dynamic programming. A state contains remaining capacity, unspent forecast commitments, and next reset
+`demand/plan/planner.go` uses memoized dynamic programming. A state contains remaining capacity, unspent forecast commitments, and next reset
 times for every subscription. At each forecast arrival it applies all intervening resets and settlements, tries
 every compatible account with capacity, and keeps the best suffix under the tuple. If none fits,
 it records an unserved request and proceeds without overdrawing any account. It also integrates
@@ -269,7 +268,7 @@ unspent in that forecast.
 
 Timing is a forecast input. The actual ledger never releases a reservation when an expected time
 passes; only measured spend, revised estimates, and verified completion change real debt.
-`allocateAgent` accepts `spendAt` for selection and still reserves the full cost before launch.
+`plan.Allocate` accepts `SpendAt` for selection and still reserves the full cost before launch.
 Existing ledger future work remains frozen in the forecast because its settlement time is unknown.
 
 The independent minute-by-minute oracle keeps provider remaining units separate from unpaid

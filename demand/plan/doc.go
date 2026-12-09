@@ -19,10 +19,11 @@
 //
 // Times are integer minutes on the caller's clock and capacities are integer
 // work units, as in the conformance fixtures. Each window carries its own
-// length; the planner assumes none. The JavaScript reference calls the two
-// windows session and weekly and fixes their lengths, so its fixtures carry
-// the lengths explicitly and the Go fixture runner maps the names.
+// length; the planner assumes none. The fixtures, written against the
+// JavaScript reference this package replaced, call the two windows session
+// and weekly and carry their lengths, and the Go fixture runner maps the
+// names.
 //
-// This is the Go port of the JavaScript reference in src/. It passes the
-// fixtures in conformance/plan; see docs/design/go-consolidation.md.
+// It passes the fixtures in conformance/plan; see
+// docs/design/go-consolidation.md.
 package plan

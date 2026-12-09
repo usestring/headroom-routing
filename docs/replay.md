@@ -1,6 +1,6 @@
 # Replay evaluation
 
-Run `npm run evaluate` from the repository root. It emits deterministic JSON for all scenario/policy
+Run `go run ./cmd/headroom-replay` from the repository root. It emits deterministic JSON for all scenario/policy
 pairs. These are synthetic work-unit scenarios, not measurements of a provider or claims about
 production block rates. The exact selector's existing exhaustive tests remain the idealized oracle.
 
@@ -46,12 +46,12 @@ The nearest-rank percentile is an empirical estimate, not a confidence bound. Ra
 distribution changes, and samples from the wrong job class can invalidate it. Calibrate this
 tradeoff from observed launch histories before using it to allocate real subscriptions.
 
-`allocateAgent` combines selection and reservation; it does not own a distributed lock. Persist its
+`plan.Allocate` combines selection and reservation; it does not own a distributed lock. Persist its
 state with an atomic comparison against the revision read. Only start a process after that commit
 succeeds. An `already_reserved` response means a retry must not launch another process. Retain launch
 tombstones and pending-charge identities for the application's retry horizon.
 
-`applyUsageSnapshot` combines the report and acknowledgments; it does not infer charge attribution.
+`plan.ApplySnapshot` combines the report and acknowledgments; it does not infer charge attribution.
 Its observation times use the model's integer-minute timeline and must strictly advance for newly
 incorporated spend. A provider integration with finer observation timing requires a separately
 validated time/observation adapter. Keep the entire account pool represented while its ledger
