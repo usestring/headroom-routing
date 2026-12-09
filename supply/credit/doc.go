@@ -23,9 +23,13 @@
 // Window turns a key into a quota.Credit window and a capacity in requests,
 // which placement paces to finish ahead of the refresh (place.Params.CreditLead).
 //
-// The package prices nothing and stores nothing: the caller prices usage,
-// persists rows and names keys and holders.
+// Two decisions concern credit an upstream bills rather than a Ledger caps.
+// OverflowOrder is the order to try subscription accounts' paid overflow in
+// once their free quota refuses, and ExhaustedWait is how long a key refused
+// for running out of credit sits out.
 //
-// Status: the allowance period and the Ledger are implemented. The overflow
-// order and the refusal wait follow. See docs/design/credit-keys.md.
+// The package prices nothing and stores nothing: the caller prices usage,
+// persists rows and names keys, holders and accounts.
+//
+// Status: implemented. See docs/design/credit-keys.md.
 package credit
