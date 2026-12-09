@@ -50,10 +50,10 @@
 // Weight. A window with no prior is learned from observation only: until its
 // first estimate it limits neither pace nor drain, and a new account with
 // such a window stays within the fresh ramp. Use that arrives while nothing
-// was served is someone else's and is not charged to placed requests. A Credit window's capacity is usually
-// known (Candidate.Capacity) and is not learned; it is paced to finish ahead
-// of its refresh, takes its tier's new sessions while behind that pace, and
-// never serves a keep-alive.
+// was served is someone else's and is not charged to placed requests. A
+// Credit window's capacity is usually known (Candidate.Capacity) and is not
+// learned; it is paced to finish ahead of its refresh, takes its tier's new
+// sessions while behind that pace, and never serves a keep-alive.
 //
 // A caller that admits a request only on some accounts uses Lookup: it
 // refuses the request when the session is bound to an account it rules out,

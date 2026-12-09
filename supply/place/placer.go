@@ -143,6 +143,9 @@ type cand struct {
 	credit bool
 }
 
+// tick advances the Placer's clock to now and returns it, or returns the
+// clock when now is earlier, so a caller's stepped clock never makes a
+// decayed quantity grow.
 func (p *Placer) tick(now time.Time) time.Time {
 	if now.Before(p.clock) {
 		return p.clock
@@ -151,6 +154,8 @@ func (p *Placer) tick(now time.Time) time.Time {
 	return now
 }
 
+// decay is x decayed from from to to with time constant Tau. It never grows
+// x, so a to before from leaves it as it is.
 func (p *Placer) decay(x float64, from, to time.Time) float64 {
 	if !to.After(from) {
 		return x
@@ -215,6 +220,9 @@ func latest(a, b time.Time) time.Time {
 	return a
 }
 
+// addMass adds x requests to a's decayed committed mass at now, decaying what
+// is there first. Unbinding subtracts what binding added, so what is left
+// below 1e-12 is rounding residue and is zeroed, never left negative.
 func (p *Placer) addMass(a *account, x float64, now time.Time) {
 	if now.After(a.t) {
 		a.mass = p.decay(a.mass, a.t, now)
@@ -226,6 +234,9 @@ func (p *Placer) addMass(a *account, x float64, now time.Time) {
 	}
 }
 
+// priorRate is the request rate, per hour, a new session of scope is
+// expected to send: the average its finished sessions taught, or
+// Params.PriorRate before any has finished.
 func (p *Placer) priorRate(scope string) float64 {
 	if v, ok := p.prior[scope]; ok {
 		return v
@@ -514,6 +525,9 @@ func (p *Placer) place(now time.Time, view []cand, best int) (int, bool) {
 	return j, p.countBlind(&view[j], now)
 }
 
+// countBlind counts a session placed on an account placement cannot judge
+// yet, toward its FreshRamp, and reports whether it is the first on a fresh
+// account: Decision.ReadNow, so the caller reads that account now.
 func (p *Placer) countBlind(c *cand, now time.Time) bool {
 	if c.acc.sighted() {
 		return false
@@ -522,6 +536,12 @@ func (p *Placer) countBlind(c *cand, now time.Time) bool {
 	return c.acc.blind == 1 && p.fresh(c.acc, now)
 }
 
+// sampleWeights draws the candidate a new session goes to. In the best tier
+// each placeable account weighs its spare pace, the rate that lands it on its
+// targets less its committed burn; a credit window behind its pace takes
+// every new session until it catches up; and with no spare pace anywhere each
+// weighs the requests left before its targets. With nothing placeable, the
+// overflow tier weighs what is left under each hard limit.
 func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 	weights := make([]float64, len(view))
 	// A ramped account is left out while another account of the tier can be
