@@ -262,7 +262,18 @@ label made from it. The module ships no caps.
 func DefaultSchedule() Schedule
 func (s Schedule) Next(st State, now time.Time, rng Rand) time.Time
 func (s Schedule) Backoff(failures int) time.Duration
+func (s Schedule) Draw(rng Rand) Rand
+func (s Schedule) Soon(now time.Time, rng Rand) time.Time
+func (s Schedule) Due(st State, next time.Time) time.Time
+func (s Schedule) Dormant(st State, now time.Time) bool
 ```
+
+The caller does the reading and keeps each account's next read time. `Next` gives it when a read
+ends, `Soon` places a read asked for out of schedule, and `Due` holds the minimum gap and the
+cooling bound when the caller picks which accounts to read. `Dormant` tells the caller when a
+request should wake an account with `Soon`. Reads end in any order, so the caller takes each read's
+jitter with `Draw` when it dispatches the read, in dispatch order, and passes it to `Next`: one seed
+then gives one schedule.
 
 ### demand
 
