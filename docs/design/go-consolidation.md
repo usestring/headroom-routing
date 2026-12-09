@@ -175,7 +175,8 @@ func (b BufferState) Admit(c BufferClass, buf Buffer, now time.Time) bool
 ### supply/forecast
 
 Ported from the proxy with its exported names, plus these generalizations: groups become pools,
-model families become caller-indexed cost classes, and the embedded weekly prior is removed.
+model families become caller-indexed cost classes, the embedded weekly prior is removed, and the
+owner baseline takes the use rate assumed for a pool with no history as `prior`.
 
 ```go
 func DefaultModels() []Model
@@ -190,7 +191,7 @@ func LastReset(rs []Reading) int
 func OwnerUsage(use, served []float64) (owner []float64, kappa float64, ok bool)
 func SplitTrusted(use, served []float64) bool
 func WithoutCaps(rs []Reading) []Reading
-func FitOwnerBaseline(series []OwnerSeries) *OwnerBaseline
+func FitOwnerBaseline(series []OwnerSeries, prior float64) *OwnerBaseline
 func (b *OwnerBaseline) Need(k int, from time.Time, hours, q float64) float64
 func Simulate(use func(hours float64) float64, accts []Account, horizon int) Outcome
 func RefusalStart(now, until time.Time, accts []ServeAccount, demand float64) (time.Time, bool)
