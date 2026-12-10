@@ -277,11 +277,15 @@ func (p *Placer) Lookup(scope, session string) (Binding, bool) {
 	if !ok {
 		return Binding{}, false
 	}
-	return s.binding(), true
+	return p.binding(s), true
 }
 
-func (s *session) binding() Binding {
-	return Binding{Scope: s.key.scope, Session: s.key.id, Account: s.account, Requests: s.n, Count: s.count,
+func (p *Placer) binding(s *session) Binding {
+	var class string
+	if a, ok := p.accounts[s.account]; ok {
+		class = a.class
+	}
+	return Binding{Scope: s.key.scope, Session: s.key.id, Account: s.account, Class: class, Requests: s.n, Count: s.count,
 		LastUsed: s.t, Started: s.started, Bound: s.bound, CacheAt: s.cacheAt, CacheTTL: s.cacheTTL, Previous: s.prev}
 }
 
@@ -289,7 +293,7 @@ func (s *session) binding() Binding {
 func (p *Placer) Bindings() []Binding {
 	out := make([]Binding, 0, p.lru.Len())
 	for e := p.lru.Front(); e != nil; e = e.Next() {
-		out = append(out, e.Value.(*session).binding())
+		out = append(out, p.binding(e.Value.(*session)))
 	}
 	return out
 }
@@ -361,6 +365,65 @@ func (p *Placer) Restore(bs []Binding, now time.Time) int {
 		n++
 	}
 	return n
+}
+
+// Adopt takes b, another replica's binding read for the request at hand,
+// into the ledger and reports whether it changed the ledger. Restore is for
+// a bulk reload; Adopt is for one binding at a time.
+//
+// A session the ledger does not hold joins bound to b's account at the front
+// of the LRU, as the request about to be routed makes it the most recent, if
+// its cache is still hot at now and there is room. It starts with no request
+// count, since each replica reports the burn it serves (RemoteLoad) and the
+// shared count would be counted twice, and with no cache time of its own, so
+// its cache is measured from LastUsed. A session the ledger holds moves to
+// b's account only when b was bound later, keeping this ledger's request
+// count. An account the Placer has not seen is created under b.Class. A
+// binding with a Previous account is taken as bound there: its move was
+// never confirmed.
+func (p *Placer) Adopt(b Binding, now time.Time) bool {
+	now = p.tick(now)
+	acct := b.Account
+	if b.Previous != "" {
+		acct = b.Previous
+	}
+	if acct == "" || b.Session == "" || !validBinding(b) {
+		return false
+	}
+	ttl := b.CacheTTL
+	if ttl <= 0 {
+		ttl = p.p.CacheTTL
+	}
+	key := sessionKey{b.Scope, b.Session}
+	if s, ok := p.sessions[key]; ok {
+		if s.account == acct || !b.Bound.After(s.bound) {
+			return false
+		}
+		p.unpend(s)
+		p.unbind(s, now)
+		s.prev = ""
+		s.account, s.bound = acct, b.Bound
+		// The binding's holder served it there; this ledger's last serve was
+		// on the account the session has left.
+		s.cacheAt = b.LastUsed
+		s.cacheTTL = max(s.cacheTTL, ttl)
+		p.minTTL = min(p.minTTL, s.cacheTTL)
+		a, known := p.accounts[acct]
+		if !known {
+			a = p.acct(acct, b.Class, now)
+		}
+		p.addMass(a, p.decay(s.n, s.t, now), now)
+		return true
+	}
+	s := &session{key: key, account: acct, t: b.LastUsed, started: b.Started, cacheTTL: ttl, bound: b.Bound}
+	if !p.hot(s, now) {
+		return false
+	}
+	if sl := p.scopes[b.Scope]; p.lru.Len() >= p.p.Sessions || sl != nil && sl.Len() >= p.p.ScopeSessions {
+		return false
+	}
+	p.insert(s, true)
+	return true
 }
 
 // known returns account id, creating it as present from the start.

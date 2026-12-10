@@ -2,6 +2,7 @@ package place
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -680,6 +681,124 @@ func TestBindingsRoundTrip(t *testing.T) {
 		if b.LastUsed.Before(t0.Add(25 * time.Second)) {
 			t.Fatalf("kept %s from %s over a newer one", b.Session, b.LastUsed)
 		}
+	}
+}
+
+func TestAdopt(t *testing.T) {
+	p := testPlacer(1, Params{})
+	cands := []Candidate{acct("a", 0, 0.1, 0.1, t0), acct("b", 0, 0.1, 0.1, t0)}
+	for n := range 3 {
+		route(p, t0.Add(time.Duration(n)*time.Second), fmt.Sprint("s", n), cands)
+	}
+	now := t0.Add(time.Minute)
+	before := p.Committed("b", now)
+	// A session the ledger does not hold joins at the front, with no request
+	// count and no cache time of its own.
+	other := Binding{Scope: "t", Session: "n", Account: "b", Class: "c", Requests: 5, Count: 7,
+		LastUsed: t0.Add(30 * time.Second), Started: t0, Bound: t0, CacheAt: t0.Add(20 * time.Second)}
+	if !p.Adopt(other, now) {
+		t.Fatal("a hot binding was not adopted")
+	}
+	got := p.Bindings()[0]
+	if got.Session != "n" || got.Account != "b" || got.Requests != 0 || got.Count != 0 || !got.CacheAt.IsZero() ||
+		!got.LastUsed.Equal(other.LastUsed) || !got.Started.Equal(t0) {
+		t.Fatalf("adopted as %+v", got)
+	}
+	if c := p.Committed("b", now); c != before {
+		t.Fatalf("adopting changed C_b from %v to %v", before, c)
+	}
+	// Restore, for a bulk reload, puts the same binding at the back.
+	q := testPlacer(1, Params{})
+	for n := range 3 {
+		route(q, t0.Add(time.Duration(n)*time.Second), fmt.Sprint("s", n), cands)
+	}
+	if q.Restore([]Binding{other}, now); q.Bindings()[3].Session != "n" {
+		t.Fatal("Restore did not put the binding at the back")
+	}
+	// A held session moves only to a binding bound later, measuring its
+	// cache from the binding's last use.
+	held, _ := p.Lookup("t", "s1")
+	to := "a"
+	if held.Account == "a" {
+		to = "b"
+	}
+	stale := Binding{Scope: "t", Session: "s1", Account: to, LastUsed: now, Bound: held.Bound}
+	if p.Adopt(stale, now) || boundTo(p, "t", "s1") != held.Account {
+		t.Fatal("a binding bound no later moved the session")
+	}
+	newer := stale
+	newer.Bound = now
+	if !p.Adopt(newer, now) {
+		t.Fatal("a binding bound later did not move the session")
+	}
+	if b, _ := p.Lookup("t", "s1"); b.Account != to || !b.CacheAt.Equal(now) || b.Requests != held.Requests {
+		t.Fatalf("moved as %+v from %+v", b, held)
+	}
+	for _, id := range []string{"a", "b"} {
+		if got, want := p.Committed(id, now), bruteCommitted(p, id, now); math.Abs(got-want) > 1e-9 {
+			t.Fatalf("C_%s = %v, ledger %v", id, got, want)
+		}
+	}
+	// An account first seen in a binding takes its class.
+	fresh := Binding{Scope: "t", Session: "s2", Account: "z", Class: "c", LastUsed: now, Bound: now.Add(time.Second)}
+	if !p.Adopt(fresh, now) {
+		t.Fatal("a move to an unseen account was not adopted")
+	}
+	if b, _ := p.Lookup("t", "s2"); b.Class != "c" {
+		t.Fatalf("unseen account bound as %+v", b)
+	}
+	// Cold, invalid and unnamed bindings, and a full ledger, are skipped.
+	for _, b := range []Binding{
+		{Scope: "t", Session: "c", Account: "a", LastUsed: now.Add(-2 * time.Hour)},
+		{Scope: "t", Session: "c", Account: "a", LastUsed: now, Requests: math.NaN()},
+		{Scope: "t", Session: "c", LastUsed: now},
+		{Scope: "t", Account: "a", LastUsed: now},
+	} {
+		if p.Adopt(b, now) {
+			t.Fatalf("adopted %+v", b)
+		}
+	}
+	full := testPlacer(1, Params{Sessions: 1})
+	route(full, t0, "s", cands)
+	if full.Adopt(Binding{Scope: "t", Session: "n", Account: "a", LastUsed: now}, now) {
+		t.Fatal("adopted into a full ledger")
+	}
+}
+
+func TestPriorsRoundTrip(t *testing.T) {
+	p := testPlacer(1, Params{})
+	cands := []Candidate{acct("a", 0, 0.1, 0.1, t0)}
+	for n := range 4 {
+		p.Route(t0.Add(time.Duration(n)*time.Minute), Request{Scope: "t", Session: "s"}, cands)
+	}
+	p.Forget("a", t0.Add(time.Hour)) // drops the session, which teaches t's rate
+	saved := p.Priors()
+	v, ok := saved["t"]
+	if len(saved) != 1 || !ok || v == 9 {
+		t.Fatalf("Priors() = %v", saved)
+	}
+	saved["t"] = 1
+	if p.Priors()["t"] != v {
+		t.Fatal("Priors returned the Placer's own map")
+	}
+	saved["t"] = v
+
+	q := testPlacer(2, Params{})
+	q.prior["learned"] = 2
+	in := map[string]float64{"t": v, "": 5, "learned": 7, "nan": math.NaN(), "inf": math.Inf(1), "zero": 0, "neg": -1, "u": 3}
+	if n := q.RestorePriors(in); n != 2 {
+		t.Fatalf("RestorePriors took %d, want 2", n)
+	}
+	want := map[string]float64{"t": v, "learned": 2, "u": 3}
+	if got := q.Priors(); !maps.Equal(got, want) {
+		t.Fatalf("Priors() = %v, want %v", got, want)
+	}
+	// A new session of t is charged the restored rate.
+	q.Route(t0, Request{Scope: "t", Session: "x"}, cands)
+	r := testPlacer(2, Params{PriorRate: v})
+	r.Route(t0, Request{Scope: "t", Session: "x"}, cands)
+	if a, b := q.Bindings()[0].Requests, r.Bindings()[0].Requests; a != b {
+		t.Fatalf("new session charged %v, want %v", a, b)
 	}
 }
 

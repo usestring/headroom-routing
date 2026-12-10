@@ -212,11 +212,14 @@ type Decision struct {
 }
 
 // Binding is one session in the ledger, as Bindings exports it for a caller
-// to persist or share and Restore takes it back.
+// to persist or share and Restore or Adopt takes it back.
 type Binding struct {
 	Scope   string
 	Session string
 	Account string
+	// Class is Account's class, for Adopt to create an account it has not
+	// seen; empty when the Placer does not know the account.
+	Class string
 	// Requests is the session's decayed request count at LastUsed, and Count
 	// the requests it has sent since Started.
 	Requests float64

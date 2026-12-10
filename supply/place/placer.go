@@ -2,6 +2,7 @@ package place
 
 import (
 	"container/list"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -242,6 +243,27 @@ func (p *Placer) priorRate(scope string) float64 {
 		return v
 	}
 	return p.p.PriorRate
+}
+
+// Priors returns each scope's learned new-session rate, per hour, for a
+// caller to persist and RestorePriors to take back.
+func (p *Placer) Priors() map[string]float64 {
+	return maps.Clone(p.prior)
+}
+
+// RestorePriors installs saved rates for scopes with none learned by this
+// Placer and reports how many it took. The "" scope and a rate that is not
+// positive and finite are skipped.
+func (p *Placer) RestorePriors(saved map[string]float64) int {
+	n := 0
+	for scope, v := range saved {
+		if _, ok := p.prior[scope]; ok || scope == "" || !(v > 0) || math.IsInf(v, 0) {
+			continue
+		}
+		p.prior[scope] = v
+		n++
+	}
+	return n
 }
 
 // cacheTTL is the cache lifetime req asks for.
