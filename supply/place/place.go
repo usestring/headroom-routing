@@ -27,6 +27,13 @@ type Params struct {
 	// CreditLead is the share of the time to a credit refresh by which a
 	// credit window aims to be spent.
 	CreditLead float64
+	// PriceAware lets price choose inside the best placeable tier when no
+	// candidate there has spare pace: the new session goes among those with
+	// the least UnitCost. Capacity that would lapse unused is free, so the
+	// spare-pace regime, credit behind its pace included, is unchanged, and
+	// tiers stay the caller's order. False places as if every cost were
+	// equal.
+	PriceAware bool
 	// Sessions bounds the session ledger and ScopeSessions one scope's share
 	// of it, so one scope opening many sessions cannot crowd out the rest.
 	// ScopeSessions defaults to a quarter of Sessions.
@@ -89,6 +96,12 @@ type Candidate struct {
 	// as a credit allowance over the cost of a request. A window listed here
 	// is not learned.
 	Capacity map[string]float64
+	// UnitCost is the caller's cost of one more request here while the
+	// account is on pace, in any unit shared by the candidates: a
+	// subscription's window value over its capacity in requests, or a credit
+	// key's price per credit times its credits per request. Read only with
+	// Params.PriceAware; NaN or below zero counts as zero.
+	UnitCost float64
 	// Unsteered marks an account the caller does not steer by its readings:
 	// it passes the windows unread by design, so the fresh ramp never holds
 	// it back.

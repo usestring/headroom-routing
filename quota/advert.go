@@ -17,6 +17,26 @@ type PoolReport struct {
 	// Forecast is the supplier's forecast of the pool's Budget window against
 	// its demand; nil when none has been built.
 	Forecast *PoolForecast
+	// Credit is each prepaid credit key that serves the pool's upstream.
+	// Credit keys are not counted in Accounts or Windows. Empty when the
+	// supplier holds none or does not report them; it is left out of the
+	// encoding then, so a report without credit keys encodes as before.
+	Credit []CreditWindow `json:",omitempty"`
+}
+
+// CreditWindow is one prepaid credit key's allowance this period. The credit
+// a key has left at its refresh is lost, so a client can count the credit
+// that lapses: Left times Capacity requests before Refresh.
+type CreditWindow struct {
+	// Key labels the credit key; it is opaque.
+	Key string
+	// Left is the share of the period's allowance still unused, from 0 to 1.
+	Left float64
+	// Refresh is when the allowance refreshes and the unused share lapses.
+	Refresh time.Time
+	// Capacity is the whole allowance in requests, at the supplier's estimate
+	// of credits per request.
+	Capacity float64
 }
 
 // PoolWindow is one window summed over a pool.
