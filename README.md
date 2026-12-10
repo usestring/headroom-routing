@@ -24,6 +24,8 @@ It needs Go 1.24 or newer.
 | --- | --- |
 | [`quota`](quota/) | The shared vocabulary: windows, readings, the policy a reading must meet, and how an account stands for new work (`Assess`). Also the pool and consumer-budget reports a supplier publishes. |
 | [`supply`](supply/) | The supplier's side. The root recommends one-off reset offers; [`place`](supply/place/) places sessions and keeps the session ledger, [`reserve`](supply/reserve/) protects owners' capacity, [`forecast`](supply/forecast/) forecasts use and pool capacity, [`budget`](supply/budget/) caps consumers, and [`poll`](supply/poll/) schedules quota reads. |
+| [`supply/credit`](supply/credit/) | Spending prepaid credit: a key's allowance and its monthly refresh, a hard cap with in-flight reservations so no request fails on an empty key, the credit window placement paces to its refresh, the order to try paid overflow in, and how long to wait after a credit refusal. |
+| [`price`](price/) | What a response's usage costs in the caller's unit of credit: per-model rates, long-prompt and priority-serving prices, and lookup by model id. It ships no prices. |
 | [`demand`](demand/) | The consumer's side: ranking accounts by quota about to be lost, holding or launching work, choosing among destinations and falling back. [`plan`](demand/plan/) is the forecast planner, the reservation ledger and the cost estimate. |
 | [`headroom`](headroom/) | The original API, kept as a deprecated facade over the packages above until v1. |
 
