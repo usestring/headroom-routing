@@ -2,6 +2,7 @@ package place
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -129,5 +130,64 @@ func TestCreditKeepaliveDeclined(t *testing.T) {
 	cands := []Candidate{acct("a", 0, 0.1, 0.1, now)}
 	if why := p.CheckKeepalive(now.Add(time.Minute), req, cands); why != DeclineCredit {
 		t.Fatalf("keep-alive on a spent credit key: %q, want %q", why, DeclineCredit)
+	}
+}
+
+// With PriceAware, a tier with no spare pace places by cost: the cheaper of
+// a credit key and a subscription account on pace takes every new session,
+// equal costs share by headroom as without the option, capacity that would
+// lapse is free whatever its cost, and tiers keep their order.
+func TestPriceAwarePicksTheCheaper(t *testing.T) {
+	now := t0
+	// sub is on pace once a session is bound: 0.4 of 1000 requests over
+	// 200h is 2 an hour, under a session's committed 9.
+	sub := func(tier int, cost float64) Candidate {
+		return Candidate{ID: "sub", Class: "c", Tier: tier, Weight: 1, UnitCost: cost,
+			Windows:  []quota.Window{seenWin("long", quota.Budget, 0.5, 200*time.Hour, longLen, now)},
+			Targets:  map[string]float64{"long": 0.9},
+			Capacity: map[string]float64{"long": 1000}}
+	}
+	// The credit key paces about 1.2 an hour: 1000 requests over 0.85 of
+	// 1000h.
+	l := creditLedger(1000, now.Add(1000*time.Hour), now)
+	cr := func(tier int, cost float64) Candidate {
+		c := fromLedger(l, tier, now)
+		c.UnitCost = cost
+		return c
+	}
+	for _, tc := range []struct {
+		name            string
+		aware           bool
+		cands           []Candidate
+		bound           bool // a session on each, so neither has spare pace
+		wantSub, wantCr bool
+	}{
+		{"off: costs ignored", false, []Candidate{sub(0, 5), cr(0, 1)}, true, true, true},
+		{"credit cheaper", true, []Candidate{sub(0, 5), cr(0, 1)}, true, false, true},
+		{"subscription cheaper", true, []Candidate{sub(0, 1), cr(0, 5)}, true, true, false},
+		{"equal costs share", true, []Candidate{sub(0, 2), cr(0, 2)}, true, true, true},
+		{"NaN and negative cost as zero", true, []Candidate{sub(0, math.NaN()), cr(0, -3)}, true, true, true},
+		{"a cheaper later tier waits", true, []Candidate{sub(0, 5), cr(1, 1)}, true, true, false},
+		{"lapsing credit is free", true, []Candidate{sub(0, 1), cr(0, 5)}, false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := testPlacer(1, Params{PriceAware: tc.aware})
+			if tc.bound {
+				for _, c := range tc.cands {
+					route(p, now, "bound-"+c.ID, []Candidate{c})
+				}
+			}
+			got := map[string]int{}
+			for n := range 30 {
+				id, _ := route(p, now, fmt.Sprint("s", n), tc.cands)
+				got[id]++
+				if !tc.bound {
+					break // a placed session catches the credit key up
+				}
+			}
+			if (got["sub"] > 0) != tc.wantSub || (got["cr"] > 0) != tc.wantCr {
+				t.Fatalf("placements %v, want sub %v credit %v", got, tc.wantSub, tc.wantCr)
+			}
+		})
 	}
 }

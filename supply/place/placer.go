@@ -582,9 +582,15 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 			weights = keep
 		}
 		if !spare { // deficit: requests left before each target
+			in := func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) }
+			least := math.Inf(1)
 			for j := range view {
-				c := &view[j]
-				if c.placeable && c.c.Tier == best && !out(c) {
+				if c := &view[j]; p.p.PriceAware && in(c) {
+					least = math.Min(least, unitCost(c.c))
+				}
+			}
+			for j := range view {
+				if c := &view[j]; in(c) && (!p.p.PriceAware || unitCost(c.c) == least) {
 					weights[j] = math.Max(headroom(c.rd, c.acc.capacityOf, target), 1e-9)
 				}
 			}
@@ -619,6 +625,14 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 		}
 	}
 	return 0
+}
+
+// unitCost is c's UnitCost, with NaN and negatives as zero.
+func unitCost(c *Candidate) float64 {
+	if !(c.UnitCost > 0) {
+		return 0
+	}
+	return c.UnitCost
 }
 
 // overflowWeight is a candidate's weight when nothing is placeable: what is
