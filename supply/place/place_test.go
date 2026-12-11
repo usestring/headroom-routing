@@ -58,7 +58,7 @@ func testPlacer(seed uint64, p Params) *Placer {
 }
 
 func boundTo(p *Placer, scope, session string) string {
-	b, _ := p.Lookup(scope, session)
+	b, _ := p.Lookup(scope, "", session)
 	return b.Account
 }
 
@@ -485,11 +485,11 @@ func TestSettle(t *testing.T) {
 	if d.Rule != RuleHardMove || d.From != "a" || !d.Warm {
 		t.Fatalf("hard move: %+v", d)
 	}
-	if b, _ := p.Lookup("t", "s"); b.Account != "b" || b.Previous != "a" {
+	if b, _ := p.Lookup("t", "", "s"); b.Account != "b" || b.Previous != "a" {
 		t.Fatalf("binding after the move: %+v", b)
 	}
 	p.Settle(now, "s", "b", false)
-	if b, _ := p.Lookup("t", "s"); b.Account != "a" || b.Previous != "" {
+	if b, _ := p.Lookup("t", "", "s"); b.Account != "a" || b.Previous != "" {
 		t.Fatalf("a failed move did not return: %+v", b)
 	}
 	if got, want := p.Committed("a", now), bruteCommitted(p, "a", now); math.Abs(got-want) > 1e-9 {
@@ -497,7 +497,7 @@ func TestSettle(t *testing.T) {
 	}
 	p.Route(now, Request{Scope: "t", Session: "s"}, moved)
 	p.Settle(now.Add(time.Second), "s", "b", true)
-	if b, _ := p.Lookup("t", "s"); b.Account != "b" || b.Previous != "" || !b.CacheAt.Equal(now.Add(time.Second)) {
+	if b, _ := p.Lookup("t", "", "s"); b.Account != "b" || b.Previous != "" || !b.CacheAt.Equal(now.Add(time.Second)) {
 		t.Fatalf("a confirmed move: %+v", b)
 	}
 }
@@ -628,7 +628,7 @@ func TestBindingsRoundTrip(t *testing.T) {
 	// One move left unconfirmed restores to the account it left.
 	now := t0.Add(time.Minute)
 	p.Route(now, Request{Scope: "t0", Session: "s0"}, []Candidate{acct("z", 0, 0.1, 0.1, now)})
-	moved, _ := p.Lookup("t0", "s0")
+	moved, _ := p.Lookup("t0", "", "s0")
 	saved := p.Bindings()
 
 	q := testPlacer(2, Params{})
@@ -644,7 +644,7 @@ func TestBindingsRoundTrip(t *testing.T) {
 			t.Fatalf("%s/%s restored to %s, want %s", b.Scope, b.Session, got, want)
 		}
 	}
-	if b, _ := q.Lookup("t0", "s0"); b.Account != moved.Previous || b.Previous != "" {
+	if b, _ := q.Lookup("t0", "", "s0"); b.Account != moved.Previous || b.Previous != "" {
 		t.Fatalf("unconfirmed move restored as %+v", b)
 	}
 	for _, id := range []string{"a", "b", "c"} {
@@ -659,7 +659,7 @@ func TestBindingsRoundTrip(t *testing.T) {
 		}
 	}
 	// A stale copy never undoes a newer move; a later binding moves it.
-	b, _ := q.Lookup("t1", "s1")
+	b, _ := q.Lookup("t1", "", "s1")
 	stale, newer := b, b
 	stale.Account, stale.Bound = "x", b.Bound.Add(-time.Second)
 	newer.Account, newer.Bound = "y", now.Add(time.Second)
@@ -717,7 +717,7 @@ func TestAdopt(t *testing.T) {
 	}
 	// A held session moves only to a binding bound later, measuring its
 	// cache from the binding's last use.
-	held, _ := p.Lookup("t", "s1")
+	held, _ := p.Lookup("t", "", "s1")
 	to := "a"
 	if held.Account == "a" {
 		to = "b"
@@ -731,7 +731,7 @@ func TestAdopt(t *testing.T) {
 	if !p.Adopt(newer, now) {
 		t.Fatal("a binding bound later did not move the session")
 	}
-	if b, _ := p.Lookup("t", "s1"); b.Account != to || !b.CacheAt.Equal(now) || b.Requests != held.Requests {
+	if b, _ := p.Lookup("t", "", "s1"); b.Account != to || !b.CacheAt.Equal(now) || b.Requests != held.Requests {
 		t.Fatalf("moved as %+v from %+v", b, held)
 	}
 	for _, id := range []string{"a", "b"} {
@@ -744,7 +744,7 @@ func TestAdopt(t *testing.T) {
 	if !p.Adopt(fresh, now) {
 		t.Fatal("a move to an unseen account was not adopted")
 	}
-	if b, _ := p.Lookup("t", "s2"); b.Class != "c" {
+	if b, _ := p.Lookup("t", "", "s2"); b.Class != "c" {
 		t.Fatalf("unseen account bound as %+v", b)
 	}
 	// Cold, invalid and unnamed bindings, and a full ledger, are skipped.
@@ -806,10 +806,10 @@ func TestLookupForConditionalAdmission(t *testing.T) {
 	p := testPlacer(1, Params{})
 	cands := []Candidate{acct("a", 0, 0.1, 0.1, t0), acct("b", 0, 0.1, 0.1, t0)}
 	route(p, t0, "s", cands[:1])
-	if b, ok := p.Lookup("t", "s"); !ok || b.Account != "a" {
+	if b, ok := p.Lookup("t", "", "s"); !ok || b.Account != "a" {
 		t.Fatalf("Lookup = %+v %v", b, ok)
 	}
-	if _, ok := p.Lookup("other", "s"); ok {
+	if _, ok := p.Lookup("other", "", "s"); ok {
 		t.Fatal("a session was found under another scope")
 	}
 }
@@ -1031,7 +1031,7 @@ func TestNoPriors(t *testing.T) {
 	now := t0
 	route(p, now, "s", []Candidate{acct("a", 0, 0.1, 0.1, now)})
 	// A new session is charged only the request it sent.
-	if b, _ := p.Lookup("t", "s"); b.Requests != 1 {
+	if b, _ := p.Lookup("t", "", "s"); b.Requests != 1 {
 		t.Fatalf("a new session starts at %v requests", b.Requests)
 	}
 	// Before any estimate a window limits neither pace nor drain; the first

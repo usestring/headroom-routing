@@ -144,7 +144,7 @@ func (p *Placer) Forget(account string, now time.Time)
 func (p *Placer) Observe(account string, windows []quota.Window, weight float64)
 func (p *Placer) Committed(account string, now time.Time) float64
 func (p *Placer) AddServed(account string, n float64)
-func (p *Placer) Lookup(scope, session string) (Binding, bool)
+func (p *Placer) Lookup(scope, partition, session string) (Binding, bool)
 func (p *Placer) Bindings() []Binding
 func (p *Placer) Restore(bs []Binding, now time.Time) int
 func (p *Placer) Learned() []Learned

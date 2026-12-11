@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// sessionKey is a session id within its scope.
-type sessionKey struct{ scope, id string }
+// sessionKey is a session id within its scope and partition.
+type sessionKey struct{ scope, partition, id string }
 
 type session struct {
 	key     sessionKey
@@ -40,7 +40,7 @@ type session struct {
 }
 
 // pendingKey finds a session's unconfirmed move from a result, which names
-// the session and the account but not the scope.
+// the session and the account but not the scope or partition (see Settle).
 type pendingKey struct{ id, account string }
 
 // hot reports whether s's prompt cache is still alive at now.
@@ -194,12 +194,17 @@ func (s *recentSet) rotate(now time.Time, period time.Duration) {
 func (s *recentSet) add(h uint64)      { s.cur[h>>6&1023] |= 1 << (h & 63) }
 func (s *recentSet) has(h uint64) bool { return (s.cur[h>>6&1023]|s.prev[h>>6&1023])&(1<<(h&63)) != 0 }
 
-// keyHash hashes a session key, then an account id, under HashSeed. It is
-// stable across processes that share the seed.
+// keyHash hashes a session key, then an account id, under HashSeed: the
+// seed, then scope, partition, id and account, each followed by a zero byte.
+// An empty partition is left out, so sessions with none hash as before
+// partitions existed. It is stable across processes that share the seed.
 func (p *Placer) keyHash(key sessionKey, account string) uint64 {
 	h := sha256.New()
 	h.Write(p.seed)
-	for _, part := range [...]string{key.scope, key.id, account} {
+	for i, part := range [...]string{key.scope, key.partition, key.id, account} {
+		if i == 1 && part == "" {
+			continue
+		}
 		h.Write([]byte(part))
 		h.Write([]byte{0})
 	}
@@ -236,6 +241,11 @@ func (p *Placer) stick(key sessionKey, view []cand, best int) int {
 // back on the account it last served on. When every attempt of a request
 // fails, the session keeps its old account and cache instead of ending on
 // the last account tried.
+//
+// A result names the session id alone, not its scope or partition, so
+// Settle takes the latest unconfirmed move of that id to account. Of two
+// sessions sharing an id that move to one account, the earlier stays
+// unconfirmed until it moves again.
 func (p *Placer) Settle(now time.Time, session, account string, ok bool) {
 	if session == "" {
 		return
@@ -280,12 +290,12 @@ func (p *Placer) Forget(account string, now time.Time) {
 	delete(p.accounts, account)
 }
 
-// Lookup returns the binding of a session in scope, if the ledger holds it.
-// A caller that admits a request only on some accounts refuses it when the
+// Lookup returns the binding of a session in scope and partition, if the
+// ledger holds it. A caller that admits a request only on some accounts refuses it when the
 // session is bound to another, rather than moving it off its cache, and
 // otherwise routes it among the accounts it allows.
-func (p *Placer) Lookup(scope, session string) (Binding, bool) {
-	s, ok := p.sessions[sessionKey{scope, session}]
+func (p *Placer) Lookup(scope, partition, session string) (Binding, bool) {
+	s, ok := p.sessions[sessionKey{scope, partition, session}]
 	if !ok {
 		return Binding{}, false
 	}
@@ -293,9 +303,9 @@ func (p *Placer) Lookup(scope, session string) (Binding, bool) {
 }
 
 func (p *Placer) binding(s *session) Binding {
-	return Binding{Scope: s.key.scope, Session: s.key.id, Account: s.account, Class: s.class, Requests: s.n,
-		Count: s.count, LastUsed: s.t, Started: s.started, Bound: s.bound, CacheAt: s.cacheAt, CacheTTL: s.cacheTTL,
-		Previous: s.prev, PreviousClass: s.prevClass}
+	return Binding{Scope: s.key.scope, Partition: s.key.partition, Session: s.key.id, Account: s.account,
+		Class: s.class, Requests: s.n, Count: s.count, LastUsed: s.t, Started: s.started, Bound: s.bound,
+		CacheAt: s.cacheAt, CacheTTL: s.cacheTTL, Previous: s.prev, PreviousClass: s.prevClass}
 }
 
 // Bindings returns every session in the ledger, most recently used first.
@@ -327,7 +337,7 @@ func (p *Placer) Restore(bs []Binding, now time.Time) int {
 		if acct == "" || b.Session == "" || !validBinding(b) {
 			continue
 		}
-		key := sessionKey{b.Scope, b.Session}
+		key := sessionKey{b.Scope, b.Partition, b.Session}
 		ttl := b.CacheTTL
 		if s, ok := p.sessions[key]; ok {
 			if s.account == acct || !b.Bound.After(s.bound) {
@@ -390,7 +400,7 @@ func (p *Placer) Adopt(b Binding, now time.Time) bool {
 		return false
 	}
 	ttl := b.CacheTTL
-	key := sessionKey{b.Scope, b.Session}
+	key := sessionKey{b.Scope, b.Partition, b.Session}
 	if s, ok := p.sessions[key]; ok {
 		if s.account == acct || !b.Bound.After(s.bound) {
 			return false

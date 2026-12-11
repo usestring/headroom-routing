@@ -16,12 +16,13 @@
 //
 // # Session ledger
 //
-// The Placer keeps a bounded ledger binding each session (Scope, Session) to
-// an account. A session's request to a bound account follows the migration
-// rules M0 to M3 (see Rule): a hot session moves only when its account cannot
-// serve, and a cold one moves only when placement would choose differently.
-// A move stays unconfirmed until Settle reports a result; if every attempt
-// fails, the session returns to the account that holds its cache.
+// The Placer keeps a bounded ledger binding each session (Scope, Partition,
+// Session) to an account. A session's request to a bound account follows the
+// migration rules M0 to M3 (see Rule): a hot session moves only when its
+// account cannot serve, and a cold one moves only when placement would choose
+// differently. A move stays unconfirmed until Settle reports a result; if
+// every attempt fails, the session returns to the account that holds its
+// cache.
 //
 // The ledger is an LRU with a per-scope share. Expiry drops bindings idle
 // past SessionTTL whose cache is cold. Admitting a new session into a full

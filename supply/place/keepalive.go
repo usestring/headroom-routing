@@ -38,7 +38,7 @@ func (p *Placer) keepalive(now time.Time, req Request, cands []Candidate) (time.
 	if req.Session == "" {
 		return now, view, -1, nil, DeclineUnbound
 	}
-	s, ok := p.sessions[sessionKey{req.Scope, req.Session}]
+	s, ok := p.sessions[sessionKey{req.Scope, req.Partition, req.Session}]
 	if !ok {
 		return now, view, -1, nil, DeclineUnbound
 	}
