@@ -454,14 +454,14 @@ func (p *Placer) Route(now time.Time, req Request, cands []Candidate) Decision {
 		p.serve(&view[j], nil, now)
 		return Decision{Index: view[j].i, Rule: RuleUntracked, ReadNow: read}
 	}
-	key := sessionKey{req.Scope, req.Session}
+	key := sessionKey{req.Scope, req.Partition, req.Session}
 	ttl := max(req.CacheTTL, 0)
 	if s, ok := p.sessions[key]; ok {
 		return p.routeBound(now, s, ttl, req, prior, best, view, byID)
 	}
 	rule, j := RulePlaced, -1
 	if req.Parent != "" && p.p.SubagentAffinity {
-		if ps, ok := p.sessions[sessionKey{req.Scope, req.Parent}]; ok {
+		if ps, ok := p.sessions[sessionKey{req.Scope, req.Partition, req.Parent}]; ok {
 			// Only where a new session could go anyway, so tier order and the
 			// over-target and drain states still hold for subagents.
 			if k, bound := byID[ps.account]; bound && view[k].placeable && view[k].c.Tier == best {

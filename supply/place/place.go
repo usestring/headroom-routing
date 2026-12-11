@@ -128,10 +128,18 @@ type Candidate struct {
 type Request struct {
 	// Scope isolates sessions and bounds each one's share of the ledger: the
 	// same session id under two scopes is two sessions. A caller scopes by
-	// whatever must never share a binding, such as a tenant; one that also
-	// separates by policy or upstream within a tenant can fold those into
-	// Session instead, so the tenant keeps one share.
+	// whatever must never share a binding, such as a tenant. The scope's
+	// share, its prior rate and admission are per Scope.
 	Scope string
+	// Partition separates sessions within a scope without a share, prior or
+	// admission of their own, such as by policy or upstream: the same session
+	// id in two partitions is two sessions of one scope. Settle names a
+	// session by its id alone, so a result settles the latest move of that
+	// id to its account in any partition. Empty for none. The rendezvous
+	// hash (Params.HashSeed) reads the scope, a non-empty partition and the
+	// session, each followed by a zero byte, so a partition of several parts
+	// joined by zero bytes hashes as those parts would.
+	Partition string
 	// Session is the client's session id; empty for none. Parent is the
 	// parent session of a subagent. Both are opaque; a caller that must not
 	// hold raw ids passes a keyed hash.
@@ -234,9 +242,11 @@ type Decision struct {
 // Binding is one session in the ledger, as Bindings exports it for a caller
 // to persist or share and Restore or Adopt takes it back.
 type Binding struct {
-	Scope   string
-	Session string
-	Account string
+	// Scope, Partition and Session are the request's (Request).
+	Scope     string
+	Partition string
+	Session   string
+	Account   string
 	// Class is Account's class when the session took it, for Adopt to
 	// create an account it has not seen and for the cache lifetime of its
 	// class (Params.ClassCacheTTL). PreviousClass is Previous's.

@@ -110,7 +110,7 @@ func TestClassCacheTTL(t *testing.T) {
 	if d := p.Route(moved, Request{Scope: "t", Session: "s"}, []Candidate{long}); d.Rule != RuleHardMove {
 		t.Fatalf("move: %s", d.Rule)
 	}
-	if b, _ := p.Lookup("t", "s"); b.Class != "long" || b.CacheTTL != 0 {
+	if b, _ := p.Lookup("t", "", "s"); b.Class != "long" || b.CacheTTL != 0 {
 		t.Fatalf("moved binding %+v", b)
 	}
 	if _, rule := route(p, moved.Add(30*time.Minute), "s", []Candidate{long}); rule != RuleHot {
@@ -145,7 +145,7 @@ func TestSetParamsKeepsState(t *testing.T) {
 func TestSetHashSeed(t *testing.T) {
 	a := testPlacer(1, Params{HashSeed: []byte("one")})
 	b := testPlacer(1, Params{HashSeed: []byte("two")})
-	key := sessionKey{"t", "s"}
+	key := sessionKey{"t", "", "s"}
 	if a.keyHash(key, "x") == b.keyHash(key, "x") {
 		t.Fatal("seeds collide")
 	}
