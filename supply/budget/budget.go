@@ -79,8 +79,45 @@ type Calibration struct {
 	Ratios    [][]float64
 }
 
+// SpareMode is how far the expiring-spare rule runs. Any mode but
+// SpareEnforce leaves the caps as they are.
+type SpareMode string
+
+// Spare modes.
+const (
+	// SpareOff computes nothing.
+	SpareOff SpareMode = "off"
+	// SpareShadow computes the release and the limits it would give, for
+	// export; requests are checked on the caps.
+	SpareShadow SpareMode = "shadow"
+	// SpareEnforce checks requests on the limits the rule gives.
+	SpareEnforce SpareMode = "enforce"
+)
+
+// SpareRule is how a release changes the caps.
+type SpareRule string
+
+// Spare rules.
+const (
+	// SpareRaise raises each cap of a consumer at a cap by its use above
+	// the cap and its share of the release (Raise), so what it draws from
+	// the release does not count toward the cap. A request only the raise
+	// allows is served from the release's seats (Seats).
+	SpareRaise SpareRule = "raise"
+	// SpareSuspend lifts every cap while the expiring spare is at least
+	// Spare.SuspendAbove.
+	SpareSuspend SpareRule = "suspend"
+)
+
 // Spare tunes the expiring-spare release.
 type Spare struct {
+	// Mode and Rule say whether and how the release changes the caps.
+	// Refresh and ExpiringSpare do not read them.
+	Mode SpareMode
+	Rule SpareRule
+	// SuspendAbove is the expiring spare, in account-windows, at which
+	// SpareSuspend lifts the caps.
+	SuspendAbove float64
 	// Horizon is how soon a lot must reset to count; 0 counts every lot.
 	Horizon time.Duration
 	// Tau is the demand quantile the spare is net of. It is clamped to the

@@ -20,4 +20,11 @@
 // expires unused if demand is served soonest reset first. It is shared among
 // consumers at a cap by max-min water-filling. Refresh computes both, with
 // hysteresis on the release.
+//
+// A Spare's Mode and Rule say how the release changes the caps. Under
+// SpareRaise a consumer at a cap is checked on Raise of its caps, and a
+// request only the raise allows is served from Seats, the accounts whose
+// quota would reset unused. Under SpareSuspend, Lifts lifts every cap while
+// the spare is large enough. WouldEnforce says whether either rule would
+// leave the caps binding, for a shadow mode to export.
 package budget
