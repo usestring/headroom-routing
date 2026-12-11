@@ -41,7 +41,8 @@
 // made, read for the request at hand, moving a session only to a binding
 // bound later than its own.
 // RemoteLoad adds other replicas' burn to placement and AddServed their
-// requests to capacity learning.
+// requests to capacity learning; Loads is this replica's burn for them, and
+// Tick advances the clock a remote load is stamped and aged on.
 //
 // A session's prompt cache lives as long as its account's class keeps it
 // (CacheTTL, ClassCacheTTL), or longer when a request asks for longer, so a

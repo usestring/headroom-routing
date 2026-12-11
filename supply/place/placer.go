@@ -268,6 +268,32 @@ func (p *Placer) Committed(account string, now time.Time) float64 {
 	return p.local(a, latest(now, p.clock))
 }
 
+// Tick advances the Placer's clock to now, as every call given a time does,
+// and returns the clock: now, or the clock when now is earlier. It changes
+// nothing else; idle bindings expire at the next request. A caller that
+// stamps other replicas' load with the returned time ages it on the same
+// clock as the Placer's own burn.
+func (p *Placer) Tick(now time.Time) time.Time {
+	return p.tick(now)
+}
+
+// Loads returns Committed for every account where it is above zero at now,
+// by account: what a replica reports to the others. It reads every account
+// the Placer knows, not the ledger, so one with no binding left, such as an
+// account known only from an adopted move, stays while its untracked burn
+// decays. It leaves the clock where it is: a caller reporting as of a request
+// at now calls Tick first.
+func (p *Placer) Loads(now time.Time) map[string]float64 {
+	now = latest(now, p.clock)
+	out := make(map[string]float64, len(p.accounts))
+	for id, a := range p.accounts {
+		if c := p.local(a, now); c > 0 {
+			out[id] = c
+		}
+	}
+	return out
+}
+
 func latest(a, b time.Time) time.Time {
 	if a.Before(b) {
 		return b
