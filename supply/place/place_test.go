@@ -257,7 +257,7 @@ func TestPlacementDistribution(t *testing.T) {
 					want[i] = headroom(view[i].rd, view[i].acc.capacityOf, target)
 				}
 			}
-			chiSquare(t, func() int { j, _ := p.place(now, view, 0); return j }, want)
+			chiSquare(t, func() int { j, _ := p.place(now, view, 0, Request{}); return j }, want)
 		})
 	}
 }
