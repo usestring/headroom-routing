@@ -101,13 +101,17 @@ func NewPlacer(p Params, rng Rand, remote RemoteLoad) *Placer {
 }
 
 // SetParams retunes a running Placer, as for a configuration reload. Zero
-// fields take DefaultParams' values, as in NewPlacer, and HashSeed replaces
-// the hash seed. The ledger, accounts, learned capacities and priors, turn
+// fields take DefaultParams' values, as in NewPlacer, except HashSeed: an
+// empty one keeps the seed in use, so a reload need not carry a seed set by
+// SetHashSeed. The ledger, accounts, learned capacities and priors, turn
 // counters and the random source are kept. Cache lifetimes apply to every
 // session at once, as a session keeps only the lifetime it asked for; a
 // smaller Sessions or ScopeSessions evicts nothing until the next session is
 // admitted.
 func (p *Placer) SetParams(params Params) {
+	if len(params.HashSeed) == 0 {
+		params.HashSeed = p.p.HashSeed
+	}
 	p.p = params.withDefaults()
 	p.seed = slices.Clone(p.p.HashSeed)
 	p.minTTL = p.p.CacheTTL
@@ -131,7 +135,7 @@ func (p *Placer) AccountState(account string) (AccountState, bool) {
 	if !ok {
 		return AccountState{}, false
 	}
-	return AccountState{Class: a.class, Over: a.over, Draining: a.drain}, true
+	return AccountState{Over: a.over, Draining: a.drain}, true
 }
 
 // NextTurn advances the Placer's own turn counter of rotation key and

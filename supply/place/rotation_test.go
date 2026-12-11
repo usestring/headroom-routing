@@ -153,6 +153,10 @@ func TestSetHashSeed(t *testing.T) {
 	if a.keyHash(key, "x") != b.keyHash(key, "x") {
 		t.Fatal("SetHashSeed left the old seed")
 	}
+	b.SetParams(Params{})
+	if a.keyHash(key, "x") != b.keyHash(key, "x") {
+		t.Fatal("SetParams with no seed dropped the one in use")
+	}
 	b.SetParams(Params{HashSeed: []byte("two")})
 	if a.keyHash(key, "x") == b.keyHash(key, "x") {
 		t.Fatal("SetParams kept the old seed")
@@ -165,7 +169,7 @@ func TestAccountState(t *testing.T) {
 		t.Fatal("an unseen account has a state")
 	}
 	route(p, t0, "s", []Candidate{acct("a", 0, 0.97, 0.1, t0), acct("b", 0, 0.1, 0.1, t0)})
-	if s, ok := p.AccountState("a"); !ok || !s.Over || s.Draining || s.Class != "c" {
+	if s, ok := p.AccountState("a"); !ok || !s.Over || s.Draining {
 		t.Fatalf("over-target account: %+v %v", s, ok)
 	}
 	if s, _ := p.AccountState("b"); s.Over || s.Draining {

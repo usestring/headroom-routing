@@ -333,8 +333,6 @@ type Placer struct {
 
 // AccountState is placement's view of one account.
 type AccountState struct {
-	// Class is the account's class as last seen.
-	Class string
 	// Over is set once a window reached its target, and cleared once every
 	// window is OverBand below it. Draining is set once a window's committed
 	// burn would reach its ceiling before the reset, and cleared once each
