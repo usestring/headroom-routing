@@ -65,8 +65,10 @@ fmt.Println(r.Allowed, r.Window, r.RetryAfter) // false 5h 2h4m31s
 `budget.Check` holds a consumer to its caps over sliding spans: a request that would start a new
 session stops at `NewSessionShare` of a cap, so work already running can finish. `budget.Refresh`
 releases quota that would reset unused to the consumers held at a cap, net of the pool's demand
-until each reset at a chosen quantile, and shares it max-min. The other supply
-packages follow the same shape: plain inputs, a `now`, and a plain result the caller acts on and
+until each reset at a chosen quantile, and shares it max-min. Under the raise rule a consumer at a
+cap is checked on `budget.Raise` of its caps and served from `budget.Seats`, the accounts whose
+quota would otherwise reset unused; under the suspend rule `Spare.Lifts` lifts every cap. The
+other supply packages follow the same shape: plain inputs, a `now`, and a plain result the caller acts on and
 stores.
 
 ### demand
