@@ -84,6 +84,59 @@ func TestFreeIn(t *testing.T) {
 	}
 }
 
+// Used sums newest hour first and takes the oldest hour's share as the
+// time into the hour in seconds over 3600, so callers that count use the
+// same way get the same bits.
+func TestUsedBits(t *testing.T) {
+	newest, mid, oldest := 0.1, 0.2, 0.3
+	if got, want := Used(byAge(newest, mid, oldest), 5*time.Hour, at(0)), newest+mid+oldest; got != want {
+		t.Errorf("newest first: %v, want %v", got, want)
+	}
+	if got := Check(Caps{Windows: []Cap{{"5h", 5 * time.Hour, 0.6}}}, byAge(newest, mid, oldest), at(0), false); got.Allowed {
+		t.Errorf("use summed newest first reaches 0.6: %+v", got)
+	}
+	// A minute and 44ns in, the oldest hour's share taken as seconds over
+	// 3600 differs in the last bit from nanoseconds over an hour.
+	if got := Used(byAge(0.1, 0, 0, 0, 0, 0.3), 5*time.Hour, at(time.Minute+44)); got != 0.3949999999963334 {
+		t.Errorf("share of the oldest hour: %v, want 0.3949999999963334", got)
+	}
+}
+
+// The crossing is rounded to the second, not truncated: 0.4 at :23 against
+// 0.25 falls under 419.9999999999999s on, which is 7m, and a second past it.
+func TestFreeInRounds(t *testing.T) {
+	if got := freeIn(byAge(0.1, 0, 0, 0, 0, 0.3), 5*time.Hour, at(23*time.Minute), 0.25); got != 7*time.Minute+time.Second {
+		t.Fatalf("freeIn = %v, want 7m1s", got)
+	}
+}
+
+// Waits are bounded before the pick, so caps past RetryMax tie and the first
+// listed names the refusal.
+func TestCheckBounds(t *testing.T) {
+	now := at(20 * time.Minute)
+	c := caps(0.65, 1.5)
+	if got := Check(c, byAge(2), now, false); got.Window != "24h" {
+		t.Fatalf("unbounded: %+v, want the 24h cap", got)
+	}
+	c.RetryMin, c.RetryMax = time.Minute, time.Hour
+	if got := Check(c, byAge(2), now, false); got != (CheckResult{Window: "5h", RetryAfter: time.Hour}) {
+		t.Fatalf("both past RetryMax: %+v, want the 5h cap at an hour", got)
+	}
+	// 0.6 in the hour from 5h ago is 0.5 in 5h at :10; it is under 0.45 a
+	// quarter into that hour (5m1s on) and under 0.4 a third in (10m1s on).
+	// Both are under RetryMin, so they tie at it and the first listed names
+	// the refusal.
+	h, now := byAge(0, 0, 0, 0, 0, 0.6), at(10*time.Minute)
+	two := Caps{Windows: []Cap{{"a", 5 * time.Hour, 0.45}, {"b", 5 * time.Hour, 0.4}}}
+	if got := Check(two, h, now, false); got != (CheckResult{Window: "b", RetryAfter: 10*time.Minute + time.Second}) {
+		t.Fatalf("unbounded: %+v", got)
+	}
+	two.RetryMin = 15 * time.Minute
+	if got := Check(two, h, now, false); got != (CheckResult{Window: "a", RetryAfter: 15 * time.Minute}) {
+		t.Fatalf("both under RetryMin: %+v", got)
+	}
+}
+
 func TestAccountWindows(t *testing.T) {
 	for _, tc := range []struct {
 		name             string
@@ -182,9 +235,10 @@ func label(name string) string {
 
 func TestPolicyFor(t *testing.T) {
 	def := caps(0.65, 1.5)
+	def.RetryMax = time.Hour
 	p := Policy{Default: def, Overrides: map[string]Caps{
 		" Team:0xBob ": {Unlimited: true},
-		"big":          {Windows: []Cap{{"24h", 24 * time.Hour, 3}}, NewSessionShare: 0.5},
+		"big":          {Windows: []Cap{{"24h", 24 * time.Hour, 3}}, NewSessionShare: 0.5, RetryMax: 2 * time.Hour},
 		"carol":        {Windows: []Cap{{"5h", 5 * time.Hour, 2}, {"1h", time.Hour, 0.3}}},
 	}}
 	if got := p.For("TEAM:0xbob", "team-0xbob"); !got.Unlimited {
@@ -194,12 +248,12 @@ func TestPolicyFor(t *testing.T) {
 		t.Fatalf("an override by name does not match its label in For: %+v", got)
 	}
 	got := p.For("big")
-	if got.Windows[0].Limit != 0.65 || got.Windows[1].Limit != 3 || got.NewSessionShare != 0.5 {
+	if got.Windows[0].Limit != 0.65 || got.Windows[1].Limit != 3 || got.NewSessionShare != 0.5 || got.RetryMax != 2*time.Hour {
 		t.Fatalf("an override keeps the default caps it leaves out: %+v", got)
 	}
 	got = p.For("carol")
-	if len(got.Windows) != 3 || got.Windows[0].Limit != 2 || got.Windows[2].Name != "1h" || got.NewSessionShare != 0.9 {
-		t.Fatalf("an override adds caps and inherits the share: %+v", got)
+	if len(got.Windows) != 3 || got.Windows[0].Limit != 2 || got.Windows[2].Name != "1h" || got.NewSessionShare != 0.9 || got.RetryMax != time.Hour {
+		t.Fatalf("an override adds caps and inherits the share and bounds: %+v", got)
 	}
 	if got := p.For("dave"); got.Windows[0].Limit != 0.65 || got.Unlimited {
 		t.Fatalf("no override: %+v", got)
