@@ -16,6 +16,11 @@ type Caps struct {
 	// NewSessionShare is the share of a cap at which a request that starts a
 	// session is refused. Outside (0, 1) new sessions keep the whole cap.
 	NewSessionShare float64
+	// RetryMin and RetryMax bound each cap's wait before Check picks the cap
+	// that frees last, so caps whose waits clamp to one bound tie and the
+	// first in Windows names the refusal. List Windows shortest span first
+	// for the short cap to win a tie. A zero bound is off.
+	RetryMin, RetryMax time.Duration
 }
 
 // Policy is every consumer's caps: Default, and Overrides by consumer name.
@@ -24,8 +29,8 @@ type Policy struct {
 	Default Caps
 	// Overrides are per-consumer caps by name, compared without case or
 	// surrounding space. An override names only the caps it changes: a
-	// window it leaves out keeps Default's, and a zero NewSessionShare takes
-	// Default's.
+	// window it leaves out keeps Default's, and a zero NewSessionShare,
+	// RetryMin or RetryMax takes Default's.
 	Overrides map[string]Caps
 }
 
@@ -49,7 +54,7 @@ type Hourly struct {
 type CheckResult struct {
 	Allowed bool
 	// Window names the cap that refused; RetryAfter is when use falls back
-	// under it with no further draw. Callers clamp it to their own bounds.
+	// under it with no further draw, within Caps.RetryMin and RetryMax.
 	Window     string
 	RetryAfter time.Duration
 }

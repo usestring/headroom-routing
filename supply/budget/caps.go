@@ -1,6 +1,7 @@
 package budget
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -23,25 +24,45 @@ func AccountWindows(spend, perWindow []float64) float64 {
 // spread evenly over that hour, so the hour sliding out of the span counts in
 // part; the hour now falls in counts whole, its use being only what has been
 // drawn so far. Spans are meant in whole hours; hourly use cannot resolve
-// less.
+// less. The sum runs newest hour first and adds the part of the oldest last.
 func Used(h Hourly, span time.Duration, now time.Time) float64 {
+	cur, _ := hourAt(h, now)
+	tail, gone := hourAt(h, now.Add(-span))
+	return wholeSince(h, cur, tail) + unit(h, cur, tail)*(1-fracOfHour(gone))
+}
+
+// hourAt is the index in h.Units of the hour t falls in, and how far into
+// that hour t is.
+func hourAt(h Hourly, t time.Time) (int, time.Duration) {
+	d := t.Sub(h.Start)
+	i := d / time.Hour
+	if d%time.Hour < 0 {
+		i--
+	}
+	return int(i), d - i*time.Hour
+}
+
+// unit is the use of hour i of h as seen from hour cur: none for an hour h
+// does not hold or one after cur.
+func unit(h Hourly, cur, i int) float64 {
+	if i < 0 || i > cur || i >= len(h.Units) {
+		return 0
+	}
+	return h.Units[i]
+}
+
+// wholeSince is the use of the hours after tail up to cur, newest first.
+func wholeSince(h Hourly, cur, tail int) float64 {
 	sum := 0.0
-	for i, u := range h.Units {
-		start := h.Start.Add(time.Duration(i) * time.Hour)
-		if start.After(now) {
-			break
-		}
-		sum += u * inSpan(start, span, now)
+	for i := min(cur, len(h.Units)-1); i > tail && i >= 0; i-- {
+		sum += h.Units[i]
 	}
 	return sum
 }
 
-// inSpan is the share of the hour starting at start that lies in the span
-// before now, as the span slides off it: whole until the span's start reaches
-// the hour, none once the span has passed it.
-func inSpan(start time.Time, span time.Duration, now time.Time) float64 {
-	left := start.Add(span + time.Hour).Sub(now)
-	return min(max(float64(left)/float64(time.Hour), 0), 1)
+// fracOfHour is d as a share of an hour, within [0, 1].
+func fracOfHour(d time.Duration) float64 {
+	return min(max(d.Seconds()/3600, 0), 1)
 }
 
 // Enforcing is whether caps apply: while the pool's run-out is closer than
@@ -59,74 +80,85 @@ func Enforcing(t Trigger, runout time.Duration, burstHeadroom float64) bool {
 // refused once use over a cap's span reaches its limit or, for a request that
 // starts a session, NewSessionShare of it, so work already running finishes
 // before new work starts. With several caps at their limit the refusal names
-// the one that frees last. An Unlimited consumer is always allowed. Call it
-// only while Enforcing.
+// the one that frees last, its wait taken within c.RetryMin and c.RetryMax;
+// of caps that tie, the first in c.Windows. An Unlimited consumer is always
+// allowed. Call it only while Enforcing.
 func Check(c Caps, h Hourly, now time.Time, newSession bool) CheckResult {
 	if c.Unlimited {
 		return CheckResult{Allowed: true}
 	}
-	if a, over := overCaps(c.Windows, h, now, 1); over {
+	if a, over := c.over(h, now, 1); over {
 		return a
 	}
 	if s := c.NewSessionShare; newSession && s > 0 && s < 1 {
-		if a, over := overCaps(c.Windows, h, now, s); over {
+		if a, over := c.over(h, now, s); over {
 			return a
 		}
 	}
 	return CheckResult{Allowed: true}
 }
 
-// overCaps is the refusal of use h at share of each cap: the cap that frees
-// last among those reached.
-func overCaps(caps []Cap, h Hourly, now time.Time, share float64) (CheckResult, bool) {
+// over is the refusal of use h at share of each of c's caps: the cap that
+// frees last among those reached, by its wait within c's bounds.
+func (c Caps) over(h Hourly, now time.Time, share float64) (CheckResult, bool) {
 	var worst CheckResult
 	over := false
-	for _, c := range caps {
-		limit := c.Limit * share
-		if Used(h, c.Span, now) < limit {
+	for _, w := range c.Windows {
+		limit := w.Limit * share
+		if Used(h, w.Span, now) < limit {
 			continue
 		}
-		if wait := freeIn(h, c.Span, now, limit); !over || wait > worst.RetryAfter {
-			worst, over = CheckResult{Window: c.Name, RetryAfter: wait}, true
+		wait := freeIn(h, w.Span, now, limit)
+		if c.RetryMin > 0 {
+			wait = max(wait, c.RetryMin)
+		}
+		if c.RetryMax > 0 {
+			wait = min(wait, c.RetryMax)
+		}
+		if !over || wait > worst.RetryAfter {
+			worst, over = CheckResult{Window: w.Name, RetryAfter: wait}, true
 		}
 	}
 	return worst, over
 }
 
 // freeIn is how long from now until h's use over span falls below limit with
-// no further use, to the second after the crossing; zero when it is below
-// already. Use falls piecewise linearly: each hour starts leaving the span
-// when the span's start reaches it and has left an hour later. A limit of
-// zero or less is never undercut; freeIn is then the span and an hour, the
-// longest any use stays in it.
+// no further use, rounded to the second, plus a second to be past the
+// crossing; zero when it is below already. Use falls linearly within each
+// hour as the span's start crosses it, the oldest hour's share shrinking to
+// none, and the next hour then becomes the oldest. A limit of zero or less
+// is never undercut; freeIn is then the span and an hour, the longest any
+// use stays in it.
 func freeIn(h Hourly, span time.Duration, now time.Time, limit float64) time.Duration {
 	if Used(h, span, now) < limit {
 		return 0
 	}
-	if limit <= 0 {
-		return span + time.Hour
-	}
-	var bends []float64 // seconds after now at which the slope changes
-	for i := range h.Units {
-		start := h.Start.Add(time.Duration(i) * time.Hour)
-		if start.After(now) {
-			break
+	cur, _ := hourAt(h, now)
+	tail, gone := hourAt(h, now.Add(-span))
+	x0 := fracOfHour(gone)
+	// j hours on, the hours after tail+j count whole and hour tail+j counts
+	// as the share of it the span's start has not reached.
+	for j := 0; tail+j <= cur; j++ {
+		base := wholeSince(h, cur, tail+j)
+		if base >= limit {
+			continue
 		}
-		for _, at := range []time.Time{start.Add(span), start.Add(span + time.Hour)} {
-			if at.After(now) {
-				bends = append(bends, at.Sub(now).Seconds())
-			}
+		start := 0.0
+		if j == 0 {
+			start = x0
 		}
-	}
-	slices.Sort(bends)
-	prev, used := 0.0, Used(h, span, now)
-	for _, b := range bends {
-		next := Used(h, span, now.Add(time.Duration(b*float64(time.Second))))
-		if next < limit {
-			cross := prev + (b-prev)*(used-limit)/(used-next)
-			return time.Duration(cross)*time.Second + time.Second
+		// The oldest hour counts u*(1-x) at x into it: under limit once x
+		// passes 1 - (limit-base)/u.
+		x := start
+		if u := unit(h, cur, tail+j); u > 0 {
+			x = max(start, 1-(limit-base)/u)
 		}
-		prev, used = b, next
+		if x < 1 {
+			d := (float64(j) + x - x0) * 3600
+			// Rounded: a float a hair under a whole second (599.9999 for
+			// 600) would truncate onto the crossing.
+			return time.Duration(math.Round(d))*time.Second + time.Second
+		}
 	}
 	return span + time.Hour
 }
@@ -175,9 +207,15 @@ func (p Policy) override(match func(name string) bool) (Caps, bool) {
 
 // merge lays an override over Default.
 func (p Policy) merge(o Caps) Caps {
-	out := Caps{Unlimited: o.Unlimited, NewSessionShare: o.NewSessionShare}
+	out := Caps{Unlimited: o.Unlimited, NewSessionShare: o.NewSessionShare, RetryMin: o.RetryMin, RetryMax: o.RetryMax}
 	if out.NewSessionShare == 0 {
 		out.NewSessionShare = p.Default.NewSessionShare
+	}
+	if out.RetryMin == 0 {
+		out.RetryMin = p.Default.RetryMin
+	}
+	if out.RetryMax == 0 {
+		out.RetryMax = p.Default.RetryMax
 	}
 	out.Windows = slices.Clone(p.Default.Windows)
 	for _, w := range o.Windows {
