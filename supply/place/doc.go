@@ -34,9 +34,11 @@
 // its hashed account. Untracked requests still count toward committed burn.
 //
 // Bindings and Restore export and reload the ledger as plain values, and
-// Learned and RestoreLearned the learned capacities; storing or sharing them
-// between replicas is the caller's. Restore also takes a binding another
-// replica made, moving a session only to a binding bound later than its own.
+// Learned and RestoreLearned the learned capacities, and Priors and
+// RestorePriors each scope's new-session rate; storing or sharing them
+// between replicas is the caller's. Adopt takes one binding another replica
+// made, read for the request at hand, moving a session only to a binding
+// bound later than its own.
 // RemoteLoad adds other replicas' burn to placement and AddServed their
 // requests to capacity learning.
 //
