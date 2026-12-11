@@ -42,9 +42,15 @@ type Params struct {
 	// SessionTTL is how long an idle binding is kept. A binding whose cache
 	// is still hot is kept past it.
 	SessionTTL time.Duration
-	// CacheTTL is the prompt-cache lifetime of a request that names none. A
-	// session idle for less than its lifetime is hot.
-	CacheTTL time.Duration
+	// CacheTTL is the prompt-cache lifetime of an account whose class
+	// ClassCacheTTL does not list, and ClassCacheTTL that of the accounts of
+	// each class it lists; a lifetime that is not positive is ignored. A
+	// session is hot while idle for less than the longer of the lifetime of
+	// its account's class and the longest its requests asked for, under the
+	// Params in force: a move to an account of another class, or SetParams,
+	// changes it.
+	CacheTTL      time.Duration
+	ClassCacheTTL map[string]time.Duration
 	// EvictScan bounds how many hot sessions one eviction steps over looking
 	// for a cold one.
 	EvictScan int
@@ -110,6 +116,12 @@ type Candidate struct {
 	// no known end). A cooling account is not a candidate.
 	Cooling      bool
 	CoolingUntil time.Time
+	// Rotation names the rotation an account takes new sessions in turn in;
+	// empty for placement by pace. When every placeable candidate of the
+	// tier placement would use is in one rotation, a session with no usable
+	// binding takes the next of them in turn, by ID, instead of a draw by
+	// pace. With nothing placeable, overflow places as usual.
+	Rotation string
 }
 
 // Request is one inference request as placement sees it.
@@ -125,8 +137,9 @@ type Request struct {
 	// hold raw ids passes a keyed hash.
 	Session string
 	Parent  string
-	// CacheTTL is the prompt-cache lifetime the request asks for; zero takes
-	// Params.CacheTTL. A session keeps the longest lifetime it has asked for.
+	// CacheTTL is a prompt-cache lifetime the request asks for, which can
+	// only lengthen its account's (Params.CacheTTL); zero asks for none. A
+	// session keeps the longest lifetime it has asked for.
 	CacheTTL time.Duration
 	// StrictTierOrder marks a request whose tier order the caller chose for
 	// it: a session bound outside the best usable tier moves, even if hot.
@@ -134,6 +147,13 @@ type Request struct {
 	// Keepalive marks a cache keep-warm ping, which may never place or move
 	// a session.
 	Keepalive bool
+	// Turn is a turn, from 1, the caller drew for a new session in rotation
+	// TurnKey, such as from a counter its replicas share. Zero, or a TurnKey
+	// other than the rotation the session is placed in, takes the Placer's
+	// own counter (NextTurn). Requests with no session and sessions placed
+	// again always take the Placer's counter.
+	Turn    uint64
+	TurnKey string
 }
 
 // Rule is why a request went where it did.
@@ -157,7 +177,7 @@ const (
 	// RuleStay (M3): the cache is cold but the bound account is still in the
 	// best placeable tier, so the session stays.
 	RuleStay Rule = "m3_stay"
-	// RulePlaced is a new session placed by pace.
+	// RulePlaced is a new session placed by pace, or in turn in a rotation.
 	RulePlaced Rule = "placed"
 	// RuleOverflow is a session placed while no account is placeable, on the
 	// tier that overflow serves.
@@ -217,9 +237,11 @@ type Binding struct {
 	Scope   string
 	Session string
 	Account string
-	// Class is Account's class, for Adopt to create an account it has not
-	// seen; empty when the Placer does not know the account.
-	Class string
+	// Class is Account's class when the session took it, for Adopt to
+	// create an account it has not seen and for the cache lifetime of its
+	// class (Params.ClassCacheTTL). PreviousClass is Previous's.
+	Class         string
+	PreviousClass string
 	// Requests is the session's decayed request count at LastUsed, and Count
 	// the requests it has sent since Started.
 	Requests float64
@@ -231,6 +253,8 @@ type Binding struct {
 	Started  time.Time
 	Bound    time.Time
 	CacheAt  time.Time
+	// CacheTTL is the longest cache lifetime the session's requests asked
+	// for, zero for none (Request.CacheTTL).
 	CacheTTL time.Duration
 	// Previous is the account of a move no result has confirmed yet; empty
 	// when none is pending.
@@ -300,7 +324,20 @@ type Placer struct {
 	// clock is the latest time seen: time never runs backwards inside the
 	// Placer, so a stepped clock keeps every decayed quantity consistent.
 	clock time.Time
-	// minTTL is the shortest cache lifetime any session has had, below which
-	// no session can be cold.
+	// minTTL is the shortest cache lifetime any account has, below which no
+	// session can be cold.
 	minTTL time.Duration
+	// turns is the Placer's own turn counter of each rotation.
+	turns map[string]uint64
+}
+
+// AccountState is placement's view of one account.
+type AccountState struct {
+	// Class is the account's class as last seen.
+	Class string
+	// Over is set once a window reached its target, and cleared once every
+	// window is OverBand below it. Draining is set once a window's committed
+	// burn would reach its ceiling before the reset, and cleared once each
+	// has DrainExit times that headroom. Either stops new placements.
+	Over, Draining bool
 }

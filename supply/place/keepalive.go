@@ -16,8 +16,7 @@ func (p *Placer) Keepalive(now time.Time, req Request, cands []Candidate) (int, 
 	if reason != DeclineNone {
 		return -1, reason
 	}
-	s.cacheTTL = max(s.cacheTTL, p.cacheTTL(req))
-	p.minTTL = min(p.minTTL, s.cacheTTL)
+	s.cacheTTL = max(s.cacheTTL, req.CacheTTL)
 	p.touch(s)
 	p.serve(&view[j], s, now)
 	return view[j].i, DeclineNone

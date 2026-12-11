@@ -42,6 +42,23 @@
 // RemoteLoad adds other replicas' burn to placement and AddServed their
 // requests to capacity learning.
 //
+// A session's prompt cache lives as long as its account's class keeps it
+// (CacheTTL, ClassCacheTTL), or longer when a request asks for longer, so a
+// move to an account of another class changes how long it stays hot.
+// SetParams and SetHashSeed retune a running Placer, as for a configuration
+// reload, keeping the ledger, accounts, priors and random source.
+// AccountState reports an account's over-target and drain states.
+//
+// # Rotation
+//
+// Accounts can take new sessions in turn instead of by pace: when every
+// placeable account of the tier placement would use is in one rotation
+// (Candidate.Rotation), a session with no usable binding takes the next of
+// them by ID. Bound sessions keep the migration rules. A caller that runs
+// several replicas can draw each new session's turn from a counter they
+// share (Request.Turn); otherwise, and for re-placements, each Placer counts
+// on its own.
+//
 // # Readings and capacity
 //
 // Each candidate brings its windows as last read. An unread window is taken

@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -72,6 +73,13 @@ func (p Params) withDefaults() Params {
 	if p.FreshRamp == 0 {
 		p.FreshRamp = d.FreshRamp
 	}
+	ttl := make(map[string]time.Duration, len(p.ClassCacheTTL))
+	for class, v := range p.ClassCacheTTL {
+		if v > 0 {
+			ttl[class] = v
+		}
+	}
+	p.ClassCacheTTL = ttl
 	return p
 }
 
@@ -83,14 +91,56 @@ func NewPlacer(p Params, rng Rand, remote RemoteLoad) *Placer {
 		rng = rand.New(rand.NewPCG(1, 1))
 	}
 	pl := &Placer{
-		p: p.withDefaults(), rng: rng, remote: remote,
+		rng: rng, remote: remote,
 		sessions: map[sessionKey]*session{}, lru: list.New(), scopes: map[string]*list.List{},
 		pending: map[pendingKey]*session{}, accounts: map[string]*account{}, prior: map[string]float64{},
-		classes: map[string]time.Time{},
+		classes: map[string]time.Time{}, turns: map[string]uint64{},
 	}
-	pl.seed = slices.Clone(pl.p.HashSeed)
-	pl.minTTL = pl.p.CacheTTL
+	pl.SetParams(p)
 	return pl
+}
+
+// SetParams retunes a running Placer, as for a configuration reload. Zero
+// fields take DefaultParams' values, as in NewPlacer, and HashSeed replaces
+// the hash seed. The ledger, accounts, learned capacities and priors, turn
+// counters and the random source are kept. Cache lifetimes apply to every
+// session at once, as a session keeps only the lifetime it asked for; a
+// smaller Sessions or ScopeSessions evicts nothing until the next session is
+// admitted.
+func (p *Placer) SetParams(params Params) {
+	p.p = params.withDefaults()
+	p.seed = slices.Clone(p.p.HashSeed)
+	p.minTTL = p.p.CacheTTL
+	for _, d := range p.p.ClassCacheTTL {
+		p.minTTL = min(p.minTTL, d)
+	}
+}
+
+// SetHashSeed replaces the seed of the rendezvous hash that keeps an
+// untracked session on one account (Params.HashSeed), and changes nothing
+// else.
+func (p *Placer) SetHashSeed(seed []byte) {
+	p.p.HashSeed = slices.Clone(seed)
+	p.seed = slices.Clone(seed)
+}
+
+// AccountState reports placement's state of account, false when the Placer
+// has not seen it. It changes nothing.
+func (p *Placer) AccountState(account string) (AccountState, bool) {
+	a, ok := p.accounts[account]
+	if !ok {
+		return AccountState{}, false
+	}
+	return AccountState{Class: a.class, Over: a.over, Draining: a.drain}, true
+}
+
+// NextTurn advances the Placer's own turn counter of rotation key and
+// returns the new turn, from 1. Route draws from it when a new session
+// brings no turn of its own; a caller that draws a turn itself before
+// routing, falling back to this counter when its own source fails, calls it.
+func (p *Placer) NextTurn(key string) uint64 {
+	p.turns[key]++
+	return p.turns[key]
 }
 
 // account is the Placer's state for one account.
@@ -266,14 +316,6 @@ func (p *Placer) RestorePriors(saved map[string]float64) int {
 	return n
 }
 
-// cacheTTL is the cache lifetime req asks for.
-func (p *Placer) cacheTTL(req Request) time.Duration {
-	if req.CacheTTL > 0 {
-		return req.CacheTTL
-	}
-	return p.p.CacheTTL
-}
-
 // prepare advances the clock, expires idle bindings and refreshes each
 // candidate's account. It returns the scope's prior rate, the best tier with
 // a placeable account (-1 when none), the candidates that are not cooling
@@ -404,13 +446,12 @@ func (p *Placer) Route(now time.Time, req Request, cands []Candidate) Decision {
 		return Decision{Index: -1}
 	}
 	if req.Session == "" {
-		j, read := p.place(now, view, best)
+		j, read := p.place(now, view, best, Request{})
 		p.serve(&view[j], nil, now)
 		return Decision{Index: view[j].i, Rule: RuleUntracked, ReadNow: read}
 	}
 	key := sessionKey{req.Scope, req.Session}
-	ttl := p.cacheTTL(req)
-	p.minTTL = min(p.minTTL, ttl)
+	ttl := max(req.CacheTTL, 0)
 	if s, ok := p.sessions[key]; ok {
 		return p.routeBound(now, s, ttl, req, prior, best, view, byID)
 	}
@@ -440,13 +481,13 @@ func (p *Placer) Route(now time.Time, req Request, cands []Candidate) Decision {
 		j = p.stick(key, view, best)
 	}
 	if j < 0 {
-		j, read = p.place(now, view, best)
+		j, read = p.place(now, view, best, req)
 	}
 	if rule == RulePlaced && best < 0 {
 		rule = RuleOverflow
 	}
-	s := &session{key: key, account: view[j].c.ID, n: prior * p.p.Tau.Hours(), t: now, started: now,
-		cacheTTL: ttl, bound: now, cacheAt: now}
+	s := &session{key: key, account: view[j].c.ID, class: view[j].c.Class, n: prior * p.p.Tau.Hours(), t: now,
+		started: now, cacheTTL: ttl, bound: now, cacheAt: now}
 	p.addMass(view[j].acc, s.n, now)
 	p.insert(s, true)
 	p.serve(&view[j], s, now)
@@ -485,17 +526,17 @@ func (p *Placer) routeBound(now time.Time, s *session, ttl time.Duration, req Re
 		left := s.account
 		p.unbind(s, now)
 		p.unpend(s)
-		j, d.ReadNow = p.place(now, view, best)
+		j, d.ReadNow = p.place(now, view, best, Request{})
 		id := view[j].c.ID
 		if s.prev == "" && id != s.account {
 			// Keep the account the session last served on until the new one
 			// serves: if every attempt fails, the session goes back (Settle).
-			s.prev = s.account
+			s.prev, s.prevClass = s.account, s.class
 		}
-		s.account, s.n, s.t, s.bound = id, prior*p.p.Tau.Hours(), now, now
+		s.account, s.class, s.n, s.t, s.bound = id, view[j].c.Class, prior*p.p.Tau.Hours(), now, now
 		p.addMass(view[j].acc, s.n, now)
 		if s.prev == s.account {
-			s.prev = "" // back where it was: nothing to confirm
+			s.prev, s.prevClass = "", "" // back where it was: nothing to confirm
 		}
 		if s.prev != "" {
 			p.pending[pendingKey{s.key.id, s.account}] = s
@@ -542,9 +583,49 @@ func (p *Placer) serve(c *cand, s *session, now time.Time) {
 // already spent, or a weight left at its default. So a new account takes at
 // most FreshRamp sessions blind while another account of the tier can take
 // them; a reading, and a capacity for each window, lift the limit.
-func (p *Placer) place(now time.Time, view []cand, best int) (int, bool) {
-	j := p.sampleWeights(now, view, best)
+//
+// A rotation's tier places in turn instead (rotate), where the turn itself
+// limits a new account to its share.
+func (p *Placer) place(now time.Time, view []cand, best int, req Request) (int, bool) {
+	j, ok := p.rotate(view, best, req)
+	if !ok {
+		j = p.sampleWeights(now, view, best)
+	}
 	return j, p.countBlind(&view[j], now)
+}
+
+// rotate picks the account for a turn when every placeable candidate of the
+// best tier is in one rotation, and reports false otherwise or when nothing
+// is placeable: overflow keeps the draw by what is left under each hard
+// limit. The rotation's accounts take turns in ID order, the same on every
+// replica and across restarts. A req with no turn for this rotation takes
+// the Placer's own counter.
+func (p *Placer) rotate(view []cand, best int, req Request) (int, bool) {
+	if best < 0 {
+		return 0, false
+	}
+	var idx []int
+	key := ""
+	for j := range view {
+		c := &view[j]
+		if c.c.Tier != best || !c.placeable {
+			continue
+		}
+		if c.c.Rotation == "" || key != "" && c.c.Rotation != key {
+			return 0, false
+		}
+		key = c.c.Rotation
+		idx = append(idx, j)
+	}
+	if len(idx) == 0 {
+		return 0, false
+	}
+	slices.SortFunc(idx, func(a, b int) int { return strings.Compare(view[a].c.ID, view[b].c.ID) })
+	turn := req.Turn
+	if turn == 0 || req.TurnKey != key {
+		turn = p.NextTurn(key)
+	}
+	return idx[(turn-1)%uint64(len(idx))], true
 }
 
 // countBlind counts a session placed on an account placement cannot judge

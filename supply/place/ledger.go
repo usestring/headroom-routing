@@ -23,8 +23,12 @@ type session struct {
 	t       time.Time
 	started time.Time
 	count   int
-	// cacheTTL is the longest prompt-cache lifetime the session asked for.
+	// cacheTTL is the longest prompt-cache lifetime the session asked for, 0
+	// for none.
 	cacheTTL time.Duration
+	// class is the account's class when the session took it, and prevClass
+	// prev's: each gives its cache a lifetime (Params.ClassCacheTTL).
+	class, prevClass string
 	// prev is the account the session was bound to before a move no result
 	// has confirmed yet (see Settle), "" when none is pending.
 	prev string
@@ -41,21 +45,30 @@ type pendingKey struct{ id, account string }
 
 // hot reports whether s's prompt cache is still alive at now.
 func (p *Placer) hot(s *session, now time.Time) bool {
-	return now.Sub(s.t) < s.cacheTTL
+	return now.Sub(s.t) < p.lifetime(s.cacheTTL, s.class)
+}
+
+// lifetime is the cache lifetime of a session that asked for ttl on an
+// account of class.
+func (p *Placer) lifetime(ttl time.Duration, class string) time.Duration {
+	if v, ok := p.p.ClassCacheTTL[class]; ok {
+		return max(ttl, v)
+	}
+	return max(ttl, p.p.CacheTTL)
 }
 
 // cacheHome is the account s's cache is on (prev while a move is
 // unconfirmed) and whether that cache is still warm.
 func (p *Placer) cacheHome(s *session, now time.Time) (string, bool) {
-	from := s.account
+	from, class := s.account, s.class
 	if s.prev != "" {
-		from = s.prev
+		from, class = s.prev, s.prevClass
 	}
 	at := s.cacheAt
 	if at.IsZero() {
 		at = s.t
 	}
-	return from, now.Sub(at) < s.cacheTTL
+	return from, now.Sub(at) < p.lifetime(s.cacheTTL, class)
 }
 
 // insert adds s to the ledger, at the front of its LRUs or the back.
@@ -71,7 +84,6 @@ func (p *Placer) insert(s *session, front bool) {
 		s.elem, s.selem = p.lru.PushBack(s), sl.PushBack(s)
 	}
 	p.sessions[s.key] = s
-	p.minTTL = min(p.minTTL, s.cacheTTL)
 }
 
 func (p *Placer) touch(s *session) {
@@ -137,10 +149,10 @@ func (p *Placer) admit(scope string, now time.Time) bool {
 }
 
 // evictCold drops the stalest cold session in l and reports whether it found
-// one. Cache lifetimes differ by request, so a cold session can sit nearer
-// the front than a hot one. The scan walks from the back, stops once
-// sessions are too recent to be cold under any lifetime, and steps over at
-// most EvictScan hot ones.
+// one. Cache lifetimes differ by class and request, so a cold session can
+// sit nearer the front than a hot one. The scan walks from the back, stops
+// once sessions are too recent to be cold under any lifetime, and steps over
+// at most EvictScan hot ones.
 func (p *Placer) evictCold(l *list.List, now time.Time) bool {
 	for e, n := l.Back(), 0; e != nil && n <= p.p.EvictScan; e, n = e.Prev(), n+1 {
 		s := e.Value.(*session)
@@ -234,8 +246,8 @@ func (p *Placer) Settle(now time.Time, session, account string, ok bool) {
 		return
 	}
 	delete(p.pending, k)
-	prev := s.prev
-	s.prev = ""
+	prev, prevClass := s.prev, s.prevClass
+	s.prev, s.prevClass = "", ""
 	if ok && s.account == account {
 		s.cacheAt = p.tick(now) // the new account served: the cache is there
 	}
@@ -248,7 +260,7 @@ func (p *Placer) Settle(now time.Time, session, account string, ok bool) {
 	}
 	now = p.tick(now)
 	p.unbind(s, now)
-	s.account, s.bound = prev, now
+	s.account, s.class, s.bound = prev, prevClass, now
 	p.addMass(a, p.decay(s.n, s.t, now), now)
 }
 
@@ -261,7 +273,7 @@ func (p *Placer) Forget(account string, now time.Time) {
 		if s := e.Value.(*session); s.account == account {
 			p.drop(s, now)
 		} else if s.prev == account {
-			s.prev = "" // nothing to go back to
+			s.prev, s.prevClass = "", "" // nothing to go back to
 		}
 		e = next
 	}
@@ -281,12 +293,9 @@ func (p *Placer) Lookup(scope, session string) (Binding, bool) {
 }
 
 func (p *Placer) binding(s *session) Binding {
-	var class string
-	if a, ok := p.accounts[s.account]; ok {
-		class = a.class
-	}
-	return Binding{Scope: s.key.scope, Session: s.key.id, Account: s.account, Class: class, Requests: s.n, Count: s.count,
-		LastUsed: s.t, Started: s.started, Bound: s.bound, CacheAt: s.cacheAt, CacheTTL: s.cacheTTL, Previous: s.prev}
+	return Binding{Scope: s.key.scope, Session: s.key.id, Account: s.account, Class: s.class, Requests: s.n,
+		Count: s.count, LastUsed: s.t, Started: s.started, Bound: s.bound, CacheAt: s.cacheAt, CacheTTL: s.cacheTTL,
+		Previous: s.prev, PreviousClass: s.prevClass}
 }
 
 // Bindings returns every session in the ledger, most recently used first.
@@ -314,31 +323,24 @@ func (p *Placer) Restore(bs []Binding, now time.Time) int {
 	slices.SortStableFunc(bs, func(a, b Binding) int { return b.LastUsed.Compare(a.LastUsed) })
 	n := 0
 	for _, b := range bs {
-		acct := b.Account
-		if b.Previous != "" {
-			acct = b.Previous
-		}
+		acct, class := b.boundTo()
 		if acct == "" || b.Session == "" || !validBinding(b) {
 			continue
 		}
 		key := sessionKey{b.Scope, b.Session}
 		ttl := b.CacheTTL
-		if ttl <= 0 {
-			ttl = p.p.CacheTTL
-		}
 		if s, ok := p.sessions[key]; ok {
 			if s.account == acct || !b.Bound.After(s.bound) {
 				continue
 			}
 			p.unpend(s)
 			p.unbind(s, now)
-			s.prev = ""
-			s.account, s.bound = acct, b.Bound
+			s.prev, s.prevClass = "", ""
+			s.account, s.class, s.bound = acct, class, b.Bound
 			// The binding's holder served it there; this ledger's last serve
 			// was on the account the session has left.
 			s.cacheAt = b.LastUsed
 			s.cacheTTL = max(s.cacheTTL, ttl)
-			p.minTTL = min(p.minTTL, s.cacheTTL)
 			p.addMass(p.known(acct), p.decay(s.n, s.t, now), now)
 			n++
 			continue
@@ -347,8 +349,8 @@ func (p *Placer) Restore(bs []Binding, now time.Time) int {
 		if started.IsZero() {
 			started = b.LastUsed
 		}
-		s := &session{key: key, account: acct, n: b.Requests, t: b.LastUsed, started: started, count: b.Count,
-			cacheTTL: ttl, bound: b.Bound, cacheAt: b.CacheAt}
+		s := &session{key: key, account: acct, class: class, n: b.Requests, t: b.LastUsed, started: started,
+			count: b.Count, cacheTTL: ttl, bound: b.Bound, cacheAt: b.CacheAt}
 		if b.Previous != "" {
 			s.cacheAt = time.Time{}
 		}
@@ -379,21 +381,15 @@ func (p *Placer) Restore(bs []Binding, now time.Time) int {
 // its cache is measured from LastUsed. A session the ledger holds moves to
 // b's account only when b was bound later, keeping this ledger's request
 // count. An account the Placer has not seen is created under b.Class. A
-// binding with a Previous account is taken as bound there: its move was
-// never confirmed.
+// binding with a Previous account is taken as bound there, under
+// PreviousClass: its move was never confirmed.
 func (p *Placer) Adopt(b Binding, now time.Time) bool {
 	now = p.tick(now)
-	acct := b.Account
-	if b.Previous != "" {
-		acct = b.Previous
-	}
+	acct, class := b.boundTo()
 	if acct == "" || b.Session == "" || !validBinding(b) {
 		return false
 	}
 	ttl := b.CacheTTL
-	if ttl <= 0 {
-		ttl = p.p.CacheTTL
-	}
 	key := sessionKey{b.Scope, b.Session}
 	if s, ok := p.sessions[key]; ok {
 		if s.account == acct || !b.Bound.After(s.bound) {
@@ -401,21 +397,21 @@ func (p *Placer) Adopt(b Binding, now time.Time) bool {
 		}
 		p.unpend(s)
 		p.unbind(s, now)
-		s.prev = ""
-		s.account, s.bound = acct, b.Bound
+		s.prev, s.prevClass = "", ""
+		s.account, s.class, s.bound = acct, class, b.Bound
 		// The binding's holder served it there; this ledger's last serve was
 		// on the account the session has left.
 		s.cacheAt = b.LastUsed
 		s.cacheTTL = max(s.cacheTTL, ttl)
-		p.minTTL = min(p.minTTL, s.cacheTTL)
 		a, known := p.accounts[acct]
 		if !known {
-			a = p.acct(acct, b.Class, now)
+			a = p.acct(acct, class, now)
 		}
 		p.addMass(a, p.decay(s.n, s.t, now), now)
 		return true
 	}
-	s := &session{key: key, account: acct, t: b.LastUsed, started: b.Started, cacheTTL: ttl, bound: b.Bound}
+	s := &session{key: key, account: acct, class: class, t: b.LastUsed, started: b.Started, cacheTTL: ttl,
+		bound: b.Bound}
 	if !p.hot(s, now) {
 		return false
 	}
@@ -424,6 +420,15 @@ func (p *Placer) Adopt(b Binding, now time.Time) bool {
 	}
 	p.insert(s, true)
 	return true
+}
+
+// boundTo is the account, and its class, a binding is restored or adopted
+// on: Previous when a move is unconfirmed.
+func (b Binding) boundTo() (string, string) {
+	if b.Previous != "" {
+		return b.Previous, b.PreviousClass
+	}
+	return b.Account, b.Class
 }
 
 // known returns account id, creating it as present from the start.
