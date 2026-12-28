@@ -691,11 +691,12 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 	}
 	out := func(c *cand) bool { return others && c.ramped }
 	if best >= 0 {
+		in := func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) }
 		spare := false
 		var behind []int // credit windows that would not be spent by their refresh
 		for j := range view {
 			c := &view[j]
-			if !c.placeable || c.c.Tier != best || out(c) {
+			if !in(c) {
 				continue
 			}
 			pace := paceOf(c.rd, c.acc.capacityOf, now, p.p.CreditLead)
@@ -716,10 +717,9 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 			}
 			weights = keep
 		} else if spare && p.p.SoonestReset > 0 {
-			p.soonest(now, view, weights, func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) })
+			p.soonest(now, view, weights, in)
 		}
 		if !spare { // deficit: requests left before each target
-			in := func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) }
 			least := math.Inf(1)
 			for j := range view {
 				if c := &view[j]; p.p.PriceAware && in(c) {

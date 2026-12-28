@@ -65,8 +65,8 @@ func TestSoonestResetSkipsGroupAtPace(t *testing.T) {
 	}
 	cands := []Candidate{at("a", 24*time.Hour), at("b", 30*time.Hour),
 		weekly("c", 0.1, 48*time.Hour, t0), weekly("d", 0.1, 60*time.Hour, t0), weekly("e", 0.1, 0, t0)}
-	for _, id := range []string{"a", "b"} {
-		route(p, t0, "busy-"+id, []Candidate{cands[map[string]int{"a": 0, "b": 1}[id]]})
+	for _, c := range cands[:2] {
+		route(p, t0, "busy-"+c.ID, []Candidate{c})
 	}
 	for _, c := range cands[:2] {
 		rd := readWindows(&c, t0)
