@@ -34,6 +34,16 @@ type Params struct {
 	// tiers stay the caller's order. False places as if every cost were
 	// equal.
 	PriceAware bool
+	// SoonestReset, when above zero, spends the quota that resets soonest
+	// first: unused quota is lost at its reset. A new session placed by pace
+	// is drawn, by the usual weights, among only the SoonestReset placeable
+	// accounts of the tier whose Budget window resets soonest; when none of
+	// them is behind its pace, among the next SoonestReset, and so on. An
+	// account whose Budget window has not started, or that has none, sorts
+	// last. Credit behind its pace, the deficit draw when no account is
+	// behind, rotations and overflow are unchanged. Zero draws across the
+	// whole tier.
+	SoonestReset int
 	// Sessions bounds the session ledger and ScopeSessions one scope's share
 	// of it, so one scope opening many sessions cannot crowd out the rest.
 	// ScopeSessions defaults to a quarter of Sessions.

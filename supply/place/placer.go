@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/usestring/headroom-routing/quota"
 )
 
 // DefaultParams returns the Placer's defaults. They are tuning constants,
@@ -689,11 +691,12 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 	}
 	out := func(c *cand) bool { return others && c.ramped }
 	if best >= 0 {
+		in := func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) }
 		spare := false
 		var behind []int // credit windows that would not be spent by their refresh
 		for j := range view {
 			c := &view[j]
-			if !c.placeable || c.c.Tier != best || out(c) {
+			if !in(c) {
 				continue
 			}
 			pace := paceOf(c.rd, c.acc.capacityOf, now, p.p.CreditLead)
@@ -713,9 +716,10 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 				keep[j] = weights[j]
 			}
 			weights = keep
+		} else if spare && p.p.SoonestReset > 0 {
+			p.soonest(now, view, weights, in)
 		}
 		if !spare { // deficit: requests left before each target
-			in := func(c *cand) bool { return c.placeable && c.c.Tier == best && !out(c) }
 			least := math.Inf(1)
 			for j := range view {
 				if c := &view[j]; p.p.PriceAware && in(c) {
@@ -758,6 +762,71 @@ func (p *Placer) sampleWeights(now time.Time, view []cand, best int) int {
 		}
 	}
 	return 0
+}
+
+// soonest keeps the weights of only the first Params.SoonestReset accounts
+// in, by Budget reset, with one behind its pace, and zeroes the rest. weights
+// has a positive weight in at least one account in.
+func (p *Placer) soonest(now time.Time, view []cand, weights []float64, in func(*cand) bool) {
+	var idx []int
+	for j := range view {
+		if in(&view[j]) {
+			idx = append(idx, j)
+		}
+	}
+	reset := make(map[int]time.Time, len(idx))
+	for _, j := range idx {
+		reset[j] = budgetReset(view[j].c, now)
+	}
+	slices.SortStableFunc(idx, func(a, b int) int {
+		ra, rb := reset[a], reset[b]
+		switch {
+		case ra.IsZero() != rb.IsZero():
+			if ra.IsZero() {
+				return 1
+			}
+			return -1
+		case !ra.Equal(rb):
+			return ra.Compare(rb)
+		}
+		return strings.Compare(view[a].c.ID, view[b].c.ID)
+	})
+	n := p.p.SoonestReset
+	for start := 0; start < len(idx); start += n {
+		group := idx[start:min(start+n, len(idx))]
+		if !slices.ContainsFunc(group, func(j int) bool { return weights[j] > 0 }) {
+			continue
+		}
+		for j := range weights {
+			if !slices.Contains(group, j) {
+				weights[j] = 0
+			}
+		}
+		return
+	}
+}
+
+// budgetReset is when c's earliest started Budget window resets after now,
+// as the caller reports it, zero when none has started. One whose reset has
+// passed has started its next period.
+func budgetReset(c *Candidate, now time.Time) time.Time {
+	var t time.Time
+	for _, w := range c.Windows {
+		r := w.ResetsAt
+		if w.Kind != quota.Budget || r.IsZero() {
+			continue
+		}
+		if !r.After(now) {
+			if w.Length <= 0 {
+				continue
+			}
+			r = r.Add(time.Duration(math.Floor(float64(now.Sub(r))/float64(w.Length))+1) * w.Length)
+		}
+		if t.IsZero() || r.Before(t) {
+			t = r
+		}
+	}
+	return t
 }
 
 // unitCost is c's UnitCost, with NaN and negatives as zero.
