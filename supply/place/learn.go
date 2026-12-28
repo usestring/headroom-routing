@@ -14,6 +14,11 @@ import (
 // one stray sample from collapsing an account's capacity.
 const minCapacityShare = 0.1
 
+// staleDrop is the largest fall in a window's use, without a reset, that the
+// learner takes as a stale reading rather than a correction. Providers report
+// use in whole percent, so a stale reading is one or two points behind.
+const staleDrop = 0.05
+
 // learner estimates kappa, the share of a window one request uses, from
 // successive readings: kappa = change in use / requests served between them.
 type learner struct {
@@ -80,8 +85,16 @@ func (p *Placer) observe(a *account, rd []reading, weight float64) {
 		}
 		u, reset := r.u, r.reset
 		switch {
-		case !l.primed, absDuration(reset.Sub(l.lastReset)) > time.Minute, u < l.lastU-1e-9:
+		case !l.primed, absDuration(reset.Sub(l.lastReset)) > time.Minute, u < l.lastU-staleDrop:
 			// First reading, a reset, or a correction: a new baseline.
+		case u < l.lastU-1e-9:
+			// A small step back within the window is a stale reading, such as
+			// a response that left before a later one, or a second source
+			// rounding the same use the other way. Taking it as the baseline
+			// would charge the next step up to the few requests served since,
+			// and one such sample can cut the capacity tenfold: keep the
+			// baseline and keep counting.
+			continue
 		case u > l.lastU+1e-9 && l.served == 0:
 			// Use made outside this Placer, such as an account's owner working
 			// on it directly, says nothing about what a placed request costs:
